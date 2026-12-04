@@ -80,7 +80,7 @@
       playAgain: '再玩一次',
       musicOn: '音乐：开',
       musicOff: '音乐：关',
-      howTo: '拖动飞船或用方向键 / WASD 移动，躲开陨石！',
+      howTo: '按住屏幕任意位置拖动虚拟摇杆，或用方向键 / WASD 移动，躲开陨石！',
       codeLabel: '邀请码'
     },
     en: {
@@ -147,7 +147,7 @@
       playAgain: 'Play Again',
       musicOn: 'Music: On',
       musicOff: 'Music: Off',
-      howTo: 'Drag the ship or use arrow keys / WASD to move. Dodge the meteors!',
+      howTo: 'Hold anywhere on the screen to drag the virtual joystick, or use arrow keys / WASD to move. Dodge the meteors!',
       codeLabel: 'Code'
     }
   };
@@ -583,7 +583,14 @@
     });
     window.addEventListener('keyup', function (e) { keys[e.code] = false; });
 
-    // Pointer (mouse / touch) drag on the canvas.
+    // Pointer (mouse / touch): a floating virtual joystick. Wherever
+    // the finger (or mouse) lands, a semi-transparent joystick appears
+    // there; drag to steer, lift to dismiss — it reappears at the next
+    // touch point, so the finger never covers the ship or the view.
+    // One joystick at a time (a second finger is ignored while the
+    // first is down). WASD / arrows still work.
+    var joyPointer = null; // pointerId of the active joystick, or null
+    var joyOrigin = null;  // raw touch point the joystick was born at
     function pointerPos(e) {
       var rect = canvas.getBoundingClientRect();
       return {
@@ -593,19 +600,25 @@
     }
     canvas.addEventListener('pointerdown', function (e) {
       if (!game || game.getState().state !== 'playing') return;
+      if (joyPointer !== null) return;
+      joyPointer = e.pointerId;
       dragging = true;
-      var p = pointerPos(e);
-      game.setTarget(p.x, p.y);
+      joyOrigin = pointerPos(e);
+      game.setJoystick(joyOrigin.x, joyOrigin.y, joyOrigin.x, joyOrigin.y);
       canvas.setPointerCapture(e.pointerId);
       e.preventDefault();
     });
     canvas.addEventListener('pointermove', function (e) {
-      if (!dragging || !game) return;
+      if (!dragging || !game || e.pointerId !== joyPointer) return;
       var p = pointerPos(e);
-      game.setTarget(p.x, p.y);
+      game.setJoystick(joyOrigin.x, joyOrigin.y, p.x, p.y);
       e.preventDefault();
     });
-    function endDrag() { dragging = false; if (game) game.clearTarget(); }
+    function endDrag(e) {
+      if (e && joyPointer !== null && e.pointerId !== joyPointer) return;
+      dragging = false; joyPointer = null; joyOrigin = null;
+      if (game) game.clearJoystick();
+    }
     canvas.addEventListener('pointerup', endDrag);
     canvas.addEventListener('pointercancel', endDrag);
 

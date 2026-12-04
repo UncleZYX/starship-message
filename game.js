@@ -39,6 +39,11 @@
  *   - Custom looks (v4): rocket / background / planet, 3 options each,
  *     chosen when the game is created. Assist mode adds a mini-missile
  *     that orbits the ship and dashes out to shatter nearby meteors.
+ *   - Controls (v8): a floating virtual joystick — touch/click anywhere
+ *     and a semi-transparent, finger-sized joystick appears there; drag
+ *     to steer (analog: a small push drifts, a full push flies), lift to
+ *     dismiss. It reappears at the next touch point, so the finger never
+ *     covers the ship. WASD / arrows still work.
  */
 (function (global) {
   'use strict';
@@ -186,6 +191,10 @@
     var ship = { x: W / 2, y: H - 90, r: 20, tilt: 0, flame: 0 };
     var move = { x: 0, y: 0 };       // keyboard velocity -1..1
     var target = null;               // drag target {x, y} or null
+    var joy = null;                  // floating virtual joystick {ox, oy, kx, ky} or null
+    var JOY_R = 40;                  // max knob travel from the origin (logical px)
+    var JOY_BASE_R = 55;             // base circle radius — about one finger wide
+    var JOY_KNOB_R = 22;             // knob radius — about one finger wide
     var meteors = [];
     var particles = [];
     var powerup = null;              // {type:'heart'|'bolt', x, y, ...}
@@ -535,6 +544,7 @@
       ship.y = H - 90;
       ship.tilt = 0;
       target = null;
+      joy = null;
       move.x = 0; move.y = 0;
       emitHud();
     }
@@ -544,6 +554,23 @@
     function setMove(x, y) { move.x = clamp(x, -1, 1); move.y = clamp(y, -1, 1); }
     function setTarget(x, y) { target = { x: clamp(x, 20, W - 20), y: clamp(y, 40, H - 30) }; }
     function clearTarget() { target = null; }
+
+    // Floating virtual joystick (v8): appears where the finger lands,
+    // vanishes on release, reappears at the next touch point — so the
+    // finger never covers the ship. The knob offset is the move vector
+    // (analog: a small push drifts slowly, a full push flies at full
+    // speed). The origin is clamped so the base circle stays on screen.
+    function setJoystick(ox, oy, px, py) {
+      ox = clamp(ox, JOY_BASE_R, W - JOY_BASE_R);
+      oy = clamp(oy, JOY_BASE_R, H - JOY_BASE_R);
+      var dx = px - ox, dy = py - oy;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > JOY_R) { dx = dx / d * JOY_R; dy = dy / d * JOY_R; }
+      joy = { ox: ox, oy: oy, kx: ox + dx, ky: oy + dy };
+      move.x = clamp(dx / JOY_R, -1, 1);
+      move.y = clamp(dy / JOY_R, -1, 1);
+    }
+    function clearJoystick() { joy = null; move.x = 0; move.y = 0; }
     function getState() {
       return { state: state, lives: lives, score: score, progress: progress, dodged: dodged };
     }
@@ -1488,6 +1515,27 @@
       }
     }
 
+    // Floating virtual joystick (v8): semi-transparent, about one
+    // finger wide. Only drawn while playing — never during the landing.
+    function drawJoystick(ctx) {
+      if (!joy || state !== 'playing') return;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(joy.ox, joy.oy, JOY_BASE_R, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(joy.kx, joy.ky, JOY_KNOB_R, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.30)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.stroke();
+      ctx.restore();
+    }
+
     function render(ctx) {
       ctx.save();
       if (shake > 0) {
@@ -1510,6 +1558,7 @@
       drawWelcome(ctx);
       if (state === 'playing' || state === 'landing' || state === 'won') drawShip(ctx);
       drawMissile(ctx);
+      drawJoystick(ctx);
       // Powerup clear flash.
       if (flash > 0) {
         ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.5) + ')';
@@ -1544,6 +1593,8 @@
       setMove: setMove,
       setTarget: setTarget,
       clearTarget: clearTarget,
+      setJoystick: setJoystick,
+      clearJoystick: clearJoystick,
       getState: getState,
       // Test/debug hook: read-only snapshot of the core state.
       getDebug: function () {
@@ -1577,6 +1628,7 @@
             planetColors: PLANET_PALETTES[planetType]
           },
           ship: { x: ship.x, y: ship.y },
+          joy: joy ? { ox: joy.ox, oy: joy.oy, kx: joy.kx, ky: joy.ky } : null,
           meteors: meteors.map(function (m) {
             return { x: m.x, y: m.y, r: m.r, vy: m.vy, rot: m.rot, kind: m.kind, frag: !!m.frag, grace: m.grace };
           }),
