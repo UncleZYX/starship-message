@@ -174,10 +174,6 @@
         <option value="romantic" data-i18n="musicRomantic">浪漫</option>
         <option value="epic" data-i18n="musicEpic">史诗</option>
       </select>
-      <label for="unlockInput" data-i18n="unlockAt">解锁时间（可选，留空=马上可玩）</label>
-      <input id="unlockInput" type="datetime-local">
-      <label for="easyAfterInput" data-i18n="easyAfterLabel">变简单时间（可选，到了自动变简单）</label>
-      <input id="easyAfterInput" type="datetime-local">
       <button class="btn secondary small" type="button" id="customToggle" data-i18n="customize">自定义外观</button>
       <div id="customPanel" style="display:none">
         <label data-i18n="rocketLabel">火箭类型</label>
@@ -198,8 +194,8 @@
           <button type="button" class="opt-btn" data-group="planet" data-value="pink" data-i18n="planetPink">粉色梦幻</button>
           <button type="button" class="opt-btn" data-group="planet" data-value="crystal" data-i18n="planetCrystal">冰蓝水晶</button>
         </div>
+        <label class="check-row"><input id="assistCheck" type="checkbox"> <span data-i18n="assistLabel">导弹护航</span></label>
       </div>
-      <label class="check-row"><input id="assistCheck" type="checkbox"> <span data-i18n="assistLabel">辅助模式：小导弹绕飞船护航</span></label>
       <div class="error" id="createError"></div>
       <button class="btn" type="submit" data-i18n="createBtn">生成邀请码</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
@@ -229,7 +225,6 @@
       <p class="hint" data-i18n="codeLengthHint">邀请码为 6 位字符。没有邀请码？输入 0000 可直接选难度试玩。</p>
       <p class="hint" id="clearCountHint" style="display:none"></p>
       <p class="hint" id="letterHookHint" style="display:none"></p>
-      <p class="hint" id="easyAfterHint" style="display:none"></p>
       <div class="error" id="enterError"></div>
       <button class="btn" type="submit" data-i18n="startBtn">开始游戏</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
@@ -245,21 +240,6 @@
       <button class="btn trial-diff" type="button" data-diff="medium" data-i18n="medium">中等</button>
       <button class="btn trial-diff" type="button" data-diff="hard" data-i18n="hard">困难</button>
       <button class="btn trial-diff" type="button" data-diff="challenge" data-i18n="challenge">挑战</button>
-      <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
-    </div>
-  </section>
-
-  <!-- Locked -->
-  <section id="screen-locked" class="screen">
-    <div class="big-emoji">🔒</div>
-    <h2 data-i18n="lockedTitle">这封信还没到解锁时间</h2>
-    <div class="card center">
-      <p class="hint" data-i18n="lockedHint">对方设定了这封信的解锁时间，倒计时结束后才能启程。</p>
-      <p><span data-i18n="unlockIn">距离解锁还有</span></p>
-      <div class="countdown mono" id="countdownVal">--:--:--</div>
-      <p class="hint"><span data-i18n="unlockAt">解锁时间</span>：<span id="lockTime"></span></p>
-      <p class="hint"><span data-i18n="codeLabel">邀请码</span>：<b id="lockCode"></b></p>
-      <button id="lockedPlayBtn" class="btn" type="button" disabled data-i18n="playNow">现在启程</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
     </div>
   </section>

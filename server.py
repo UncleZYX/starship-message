@@ -5,10 +5,10 @@ Standard library only. Serves the static files in this directory and a
 small JSON API backed by games.json next to this file.
 
 API:
-  POST /api/create   JSON {message, difficulty, unlockAt, recipient, author,
+  POST /api/create   JSON {message, difficulty, recipient, author,
                           rocketType, backgroundType, planetType, assistMode,
-                          easyAfter, musicStyle} -> {"code": "ABC123"}
-  GET  /api/game?code=XXXX -> {"message": ..., "difficulty": ..., "unlockAt": ...,
+                          musicStyle} -> {"code": "ABC123"}
+  GET  /api/game?code=XXXX -> {"message": ..., "difficulty": ...,
                                "clears": 0, ...}
                               or 404 {"error": "not_found"}
   POST /api/clear    JSON {code} -> {"clears": 1} (counts one win for the code;
@@ -109,7 +109,6 @@ class Handler(SimpleHTTPRequestHandler):
 
         message = data.get("message")
         difficulty = data.get("difficulty", "medium")
-        unlock_at = data.get("unlockAt") or ""
         # Optional letter parts (v3 three-part letter); empty when omitted.
         recipient = data.get("recipient") or ""
         author = data.get("author") or ""
@@ -128,10 +127,6 @@ class Handler(SimpleHTTPRequestHandler):
         if planet_type not in PLANET_TYPES:
             planet_type = "earth"
         assist_mode = data.get("assistMode") is True
-        # Optional "becomes easy after" time (v4); empty = disabled.
-        easy_after = data.get("easyAfter") or ""
-        if not isinstance(easy_after, str):
-            easy_after = ""
         # Optional music style (v4); unknown -> lively.
         music_style = data.get("musicStyle") or "lively"
         if music_style not in MUSIC_STYLES:
@@ -142,8 +137,6 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if difficulty not in DIFFICULTIES:
             difficulty = "medium"
-        if not isinstance(unlock_at, str):
-            unlock_at = ""
 
         games = load_games()
         try:
@@ -166,12 +159,10 @@ class Handler(SimpleHTTPRequestHandler):
             "recipient": recipient.strip(),
             "author": author.strip(),
             "difficulty": difficulty,
-            "unlockAt": unlock_at,
             "rocketType": rocket_type,
             "backgroundType": background_type,
             "planetType": planet_type,
             "assistMode": assist_mode,
-            "easyAfter": easy_after.strip(),
             "musicStyle": music_style,
             "clears": 0,
         }
@@ -211,7 +202,10 @@ class Handler(SimpleHTTPRequestHandler):
                 self._send_json(404, {"error": "not_found"})
                 return
             # Old games predate the clear counter: report 0, don't rewrite.
+            # Legacy unlockAt/easyAfter (removed in v5) are ignored.
             resp = dict(game)
+            resp.pop("unlockAt", None)
+            resp.pop("easyAfter", None)
             resp.setdefault("clears", 0)
             self._send_json(200, resp)
             return

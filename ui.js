@@ -37,10 +37,6 @@
       easy: '简单', medium: '中等', hard: '困难', challenge: '挑战',
       musicStyle: '音乐风格',
       musicLively: '轻快', musicRomantic: '浪漫', musicEpic: '史诗',
-      unlockAt: '解锁时间（可选，留空=马上可玩）',
-      easyAfterLabel: '变简单时间（可选，到了自动变简单）',
-      easyAfterFutureSuffix: '后自动变为简单模式',
-      easyAfterPassed: '已变为简单模式',
       customize: '自定义外观',
       rocketLabel: '火箭类型',
       rocketClassic: '经典火箭', rocketCartoon: '卡通飞船', rocketFuture: '未来星舰',
@@ -48,7 +44,7 @@
       bgNebula: '深空星云', bgAurora: '极光夜空', bgCloud: '梦幻彩云',
       planetLabel: '星球类型',
       planetEarth: '蓝色地球', planetPink: '粉色梦幻', planetCrystal: '冰蓝水晶',
-      assistLabel: '辅助模式：小导弹绕飞船护航',
+      assistLabel: '导弹护航',
       clearCountPrefix: '当前通关次数：',
       clearCountSuffix: '',
       letterHookWith: '有一封写给 {name} 的信在等你，飞到那颗星球才能读到',
@@ -73,10 +69,6 @@
       startBtn: '开始游戏',
       codeNotFound: '邀请码不存在，请检查后重试。',
       loadFailed: '加载失败，请检查网络后重试。',
-      lockedTitle: '这封信还没到解锁时间',
-      lockedHint: '对方设定了这封信的解锁时间，倒计时结束后才能启程。',
-      unlockIn: '距离解锁还有',
-      playNow: '现在启程',
       lives: '生命',
       score: '分数',
       progress: '前往目标星球',
@@ -89,8 +81,7 @@
       musicOn: '音乐：开',
       musicOff: '音乐：关',
       howTo: '拖动飞船或用方向键 / WASD 移动，躲开陨石！',
-      codeLabel: '邀请码',
-      days: '天', hours: '时', minutes: '分', seconds: '秒'
+      codeLabel: '邀请码'
     },
     en: {
       title: 'Starship Message',
@@ -113,10 +104,6 @@
       easy: 'Easy', medium: 'Medium', hard: 'Hard', challenge: 'Challenge',
       musicStyle: 'Music style',
       musicLively: 'Upbeat', musicRomantic: 'Romantic', musicEpic: 'Epic',
-      unlockAt: 'Unlock time (optional — leave empty to play now)',
-      easyAfterLabel: 'Become Easy at (optional — switches to Easy after this time)',
-      easyAfterFuturePrefix: 'Becomes Easy mode automatically after ',
-      easyAfterPassed: 'Now in Easy mode',
       customize: 'Customise Look',
       rocketLabel: 'Rocket',
       rocketClassic: 'Classic Rocket', rocketCartoon: 'Cartoon Ship', rocketFuture: 'Future Starship',
@@ -124,7 +111,7 @@
       bgNebula: 'Deep Nebula', bgAurora: 'Aurora Night', bgCloud: 'Dreamy Clouds',
       planetLabel: 'Planet',
       planetEarth: 'Blue Earth', planetPink: 'Pink Dream', planetCrystal: 'Ice Crystal',
-      assistLabel: 'Assist mode: a mini-missile orbits and guards your ship',
+      assistLabel: 'Missile Escort',
       clearCountPrefix: 'Cleared ',
       clearCountSuffix: ' times',
       letterHookWith: 'A letter for {name} is waiting — fly to that planet to read it',
@@ -149,10 +136,6 @@
       startBtn: 'Start Game',
       codeNotFound: 'Code not found. Please check and try again.',
       loadFailed: 'Could not load the game. Please check your connection.',
-      lockedTitle: 'This letter is not unlocked yet',
-      lockedHint: 'The creator set an unlock time. You can set off once the countdown ends.',
-      unlockIn: 'Unlocks in',
-      playNow: 'Set Off Now',
       lives: 'Lives',
       score: 'Score',
       progress: 'To the target planet',
@@ -165,8 +148,7 @@
       musicOn: 'Music: On',
       musicOff: 'Music: Off',
       howTo: 'Drag the ship or use arrow keys / WASD to move. Dodge the meteors!',
-      codeLabel: 'Code',
-      days: 'd', hours: 'h', minutes: 'm', seconds: 's'
+      codeLabel: 'Code'
     }
   };
 
@@ -226,36 +208,17 @@
   var canvas = $('gameCanvas');
   var ctx = canvas.getContext('2d');
   var game = null;
-  var currentConfig = null; // {message, difficulty, unlockAt, code}
+  var currentConfig = null; // {message, difficulty, code}
   var rafId = null;
   var lastTs = 0;
   var keys = {};
   var dragging = false;
-  var countdownTimer = null;
   var pendingConfig = null; // config loaded by code, waiting for the player to tap 开始游戏
   var custom = { rocket: 'classic', background: 'nebula', planet: 'earth' };
   var assistMode = false;
 
-  // "Becomes easy after" (v4): if the easyAfter time has passed, the
-  // game plays on easy no matter what difficulty was picked at create.
-  // Judged once, when the game starts.
-  function effectiveDifficulty(cfg) {
-    if (cfg.easyAfter) {
-      var ms = Date.parse(cfg.easyAfter);
-      if (!isNaN(ms) && ms <= Date.now()) return 'easy';
-    }
-    return cfg.difficulty || 'medium';
-  }
-
-  function fmtEasyDate(ms) {
-    var d = new Date(ms);
-    if (lang === 'zh') return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  }
-
   // Enter-page info (v4), shown after a code loads its config: how many
-  // times this code has been cleared, the letter hook, and the easyAfter
-  // hint if one is set.
+  // times this code has been cleared and the letter hook.
   function showEnterInfo(cfg) {
     var cc = $('clearCountHint');
     cc.textContent = t('clearCountPrefix') + (cfg.clears || 0) + t('clearCountSuffix');
@@ -265,26 +228,10 @@
       ? t('letterHookWith').replace('{name}', cfg.recipient)
       : t('letterHookNoName');
     hook.style.display = '';
-    var ea = $('easyAfterHint');
-    if (cfg.easyAfter) {
-      var ms = Date.parse(cfg.easyAfter);
-      if (!isNaN(ms)) {
-        ea.textContent = ms <= Date.now()
-          ? t('easyAfterPassed')
-          : (lang === 'zh' ? fmtEasyDate(ms) + t('easyAfterFutureSuffix') : t('easyAfterFuturePrefix') + fmtEasyDate(ms));
-        ea.style.display = '';
-      } else {
-        ea.textContent = '';
-        ea.style.display = 'none';
-      }
-    } else {
-      ea.textContent = '';
-      ea.style.display = 'none';
-    }
   }
 
   function hideEnterInfo() {
-    var ids = ['clearCountHint', 'letterHookHint', 'easyAfterHint'];
+    var ids = ['clearCountHint', 'letterHookHint'];
     for (var i = 0; i < ids.length; i++) {
       var el = $(ids[i]);
       el.textContent = '';
@@ -353,7 +300,7 @@
     game = window.StarshipGame.createGame({
       width: LOGICAL_W,
       height: LOGICAL_H,
-      difficulty: effectiveDifficulty(currentConfig),
+      difficulty: currentConfig.difficulty || 'medium',
       lang: lang,
       rocketType: currentConfig.rocketType || 'classic',
       backgroundType: currentConfig.backgroundType || 'nebula',
@@ -400,58 +347,8 @@
     rafId = requestAnimationFrame(loop);
   }
 
-  function stopCountdown() {
-    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
-  }
-
-  function fmtCountdown(ms) {
-    if (ms < 0) ms = 0;
-    var s = Math.floor(ms / 1000);
-    var d = Math.floor(s / 86400); s -= d * 86400;
-    var h = Math.floor(s / 3600); s -= h * 3600;
-    var m = Math.floor(s / 60); var sec = s - m * 60;
-    var parts = [];
-    if (d > 0) parts.push(d + t('days'));
-    parts.push(String(h).padStart(2, '0') + t('hours'));
-    parts.push(String(m).padStart(2, '0') + t('minutes'));
-    parts.push(String(sec).padStart(2, '0') + t('seconds'));
-    return parts.join(' ');
-  }
-
-  function showLocked(cfg) {
-    showScreen('screen-locked');
-    $('lockCode').textContent = cfg.code || '';
-    var unlockMs = new Date(cfg.unlockAt).getTime();
-    $('lockTime').textContent = new Date(cfg.unlockAt).toLocaleString(lang === 'zh' ? 'zh-CN' : 'en-US');
-    var playBtn = $('lockedPlayBtn');
-    function tick() {
-      var remain = unlockMs - Date.now();
-      if (remain <= 0) {
-        stopCountdown();
-        $('countdownVal').textContent = '0' + t('seconds');
-        playBtn.disabled = false;
-        playBtn.textContent = t('playNow');
-        return;
-      }
-      $('countdownVal').textContent = fmtCountdown(remain);
-      playBtn.disabled = true;
-      playBtn.textContent = t('unlockIn') + ' ' + fmtCountdown(remain);
-    }
-    stopCountdown();
-    tick();
-    countdownTimer = setInterval(tick, 1000);
-    playBtn.onclick = function () { stopCountdown(); startGame(); };
-  }
-
   function enterGame(cfg) {
     currentConfig = cfg;
-    if (cfg.unlockAt) {
-      var unlockMs = new Date(cfg.unlockAt).getTime();
-      if (!isNaN(unlockMs) && unlockMs > Date.now()) {
-        showLocked(cfg);
-        return;
-      }
-    }
     startGame();
   }
 
@@ -468,8 +365,8 @@
     errEl.textContent = '';
     A.Net.getGame(code).then(function (cfg) {
       cfg.code = code;
-      // Show the enter-page info (clear count, letter hook, easyAfter
-      // hint) and wait for the player to tap 开始游戏 to set off.
+      // Show the enter-page info (clear count, letter hook) and wait
+      // for the player to tap 开始游戏 to set off.
       pendingConfig = cfg;
       showEnterInfo(cfg);
     }).catch(function (e) {
@@ -554,8 +451,6 @@
         author: author,
         difficulty: $('diffSelect').value,
         musicStyle: $('musicSelect').value,
-        unlockAt: $('unlockInput').value || '',
-        easyAfter: $('easyAfterInput').value || '',
         rocketType: custom.rocket,
         backgroundType: custom.background,
         planetType: custom.planet,
@@ -565,7 +460,7 @@
         $('codeBig').textContent = res.code;
         $('shareLink').textContent = link;
         $('shareLink').href = link;
-        currentConfig = { message: message, recipient: recipient, author: author, difficulty: $('diffSelect').value, musicStyle: $('musicSelect').value, unlockAt: $('unlockInput').value || '', easyAfter: $('easyAfterInput').value || '', rocketType: custom.rocket, backgroundType: custom.background, planetType: custom.planet, assistMode: assistMode, code: res.code };
+        currentConfig = { message: message, recipient: recipient, author: author, difficulty: $('diffSelect').value, musicStyle: $('musicSelect').value, rocketType: custom.rocket, backgroundType: custom.background, planetType: custom.planet, assistMode: assistMode, code: res.code };
         showScreen('screen-code');
       }).catch(function () {
         errEl.textContent = t('createFailed');
@@ -587,8 +482,8 @@
       ev.preventDefault();
       var code = $('codeInput').value;
       var clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      // Config already loaded (clear count / letter hook / easyAfter
-      // shown): same code + tap again = set off.
+      // Config already loaded (clear count / letter hook shown):
+      // same code + tap again = set off.
       if (pendingConfig && clean === pendingConfig.code) {
         var cfg = pendingConfig;
         hideEnterInfo();
@@ -604,7 +499,7 @@
     for (var ti = 0; ti < trialBtns.length; ti++) {
       trialBtns[ti].addEventListener('click', function () {
         A.Audio.sfx('click');
-        currentConfig = { message: '', difficulty: this.getAttribute('data-diff'), unlockAt: '', code: '0000', trial: true };
+        currentConfig = { message: '', difficulty: this.getAttribute('data-diff'), code: '0000', trial: true };
         startGame();
       });
     }
@@ -622,7 +517,6 @@
     var backs = document.querySelectorAll('[data-back]');
     for (var i = 0; i < backs.length; i++) {
       backs[i].addEventListener('click', function () {
-        stopCountdown();
         hideEnterInfo();
         if (game) { game.stop(); game = null; }
         cancelAnimationFrame(rafId);
