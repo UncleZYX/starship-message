@@ -67,6 +67,7 @@
       trialLetter: '恭喜你抵达了目标星球！\n\n这只是一次试玩，没有信件等着你。\n\n但你可以建一颗星、发给你想给的人：写下一段话，生成一个邀请码，对方通关后就能读到你的信。',
       createYourOwn: '创建我的游戏',
       startBtn: '开始游戏',
+      confirmBtn: '确认',
       codeNotFound: '邀请码不存在，请检查后重试。',
       loadFailed: '加载失败，请检查网络后重试。',
       lives: '生命',
@@ -133,6 +134,7 @@
       trialLetter: 'You made it to the target planet!\n\nThis was just a trial run — no letter was waiting for you.\n\nBut you can build a star of your own and send it to someone: write a message, get an invite code, and they will read your letter when they win.',
       createYourOwn: 'Create My Game',
       startBtn: 'Start Game',
+      confirmBtn: 'Confirm',
       codeNotFound: 'Code not found. Please check and try again.',
       loadFailed: 'Could not load the game. Please check your connection.',
       lives: 'Lives',
@@ -174,6 +176,7 @@
       phs[j].setAttribute('placeholder', t(phs[j].getAttribute('data-i18n-ph')));
     }
     updateMusicBtn();
+    updateEnterBtn();
     A.Storage.set('sm_lang', lang);
   }
 
@@ -231,6 +234,14 @@
 
   // Enter-page info (v4), shown after a code loads its config: how many
   // times this code has been cleared and the letter hook.
+  // The enter-form button has two states: before a code is confirmed
+  // it says 确认 (load the code); once a code is loaded and the info
+  // is shown, it becomes 开始游戏 (set off).
+  function updateEnterBtn() {
+    var btn = $('enterBtn');
+    if (btn) btn.textContent = pendingConfig ? t('startBtn') : t('confirmBtn');
+  }
+
   function showEnterInfo(cfg) {
     var cc = $('clearCountHint');
     cc.textContent = t('clearCountPrefix') + (cfg.clears || 0) + t('clearCountSuffix');
@@ -240,6 +251,7 @@
       ? t('letterHookWith').replace('{name}', cfg.recipient)
       : t('letterHookNoName');
     hook.style.display = '';
+    updateEnterBtn();
   }
 
   function hideEnterInfo() {
@@ -250,6 +262,7 @@
       el.style.display = 'none';
     }
     pendingConfig = null;
+    updateEnterBtn();
   }
 
   function sizeCanvas() {
@@ -333,7 +346,7 @@
         onWin: function (r) {
           cancelAnimationFrame(rafId);
           A.Audio.sfx('win');
-          A.Audio.startMusic('letter');
+          A.Audio.startMusic('letter', musicForBackground(currentConfig.backgroundType || 'nebula'));
           // Count one win for a real invite code (trial never counts,
           // and one win adds exactly one — onWin fires once per game).
           if (currentConfig && !currentConfig.trial && currentConfig.code) {

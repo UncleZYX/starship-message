@@ -30,56 +30,89 @@
   };
 
   /* ---------------- Audio (WebAudio, synthesized, no audio files) ----------------
-   * Two modes:
-   *  - "play":   upbeat chiptune loop, ~140 BPM, square lead + triangle bass
-   *  - "letter": gentle lyrical arpeggio, ~70 BPM, soft sine
+   * Two modes, three styles each — one style per background, so switching
+   * the background changes both the in-game music and the letter music:
+   *  - "play":   lively ~160 BPM bright square chiptune (cloud);
+   *              romantic ~60 BPM slow warm sine arpeggio (aurora);
+   *              epic ~120 BPM heavy sawtooth + kick drum, D minor (nebula).
+   *  - "letter": same three moods, gentler: lively bright & quick,
+   *              romantic slow & warm, epic grand & slow.
    * A tiny lookahead scheduler keeps the loop tight without drift.
    */
   function noteFreq(semitonesFromA4) {
     return 440 * Math.pow(2, semitonesFromA4 / 12);
   }
 
-  // Chiptune: 4 bars, 16 steps each. Roots per bar (semitones from A4):
-  // Am (-3 => A2 = -24... we use midi-ish offsets from A4: A2=-24, F2=-28, C3=-21, G2=-26)
-  var CHIP_BASS = [-24, -28, -21, -26]; // A2 F2 C3 G2, one root per bar
-  // Lead riff: 16 steps per bar, values are semitone offsets from A4 (null = rest).
-  // A-minor pentatonic flavour: A4=0, C5=3, D5=5, E5=7, G5=10, A5=12
+  // Lively (cloud): bright C-major chiptune, 4 bars x 16 steps.
+  // Roots per bar (semitones from A4): C3=-21, F2=-28, G2=-26, C3=-21.
+  var CHIP_BASS = [-21, -28, -26, -21]; // C F G C, one root per bar
+  // Lead riff: 16 steps per bar, semitone offsets from A4 (null = rest).
+  // C-major pentatonic: C5=3, D5=5, E5=7, G5=10, A5=12, C6=15, E6=19.
   var CHIP_LEAD = [
-    0, null, 3, null, 5, null, 7, 5,
-    3, null, 0, null, 3, 5, 7, null,
-    0, null, 3, null, 5, null, 7, 10,
-    12, 10, 7, 5, 3, 5, 0, null,
-    0, null, 3, null, 5, null, 7, 5,
-    3, null, 5, 7, 10, 7, 5, 3,
-    0, null, 3, null, 5, null, 3, null,
-    0, null, -4, null, 0, null, null, null
+    3, null, 7, null, 10, 7, 5, 3,
+    7, null, 10, null, 12, 10, 7, null,
+    12, null, 10, null, 7, 10, 12, null,
+    15, 12, 10, 7, 10, null, 7, null,
+    3, null, 7, null, 10, 7, 5, 3,
+    7, null, 5, null, 3, null, 0, null,
+    7, null, 10, null, 12, 10, 7, 5,
+    3, 5, 7, null, 10, null, 12, null
   ];
-  // Gentle letter arpeggio (C major, soft sine): one note per step, 8 steps/bar.
-  var LETTER_NOTES = [12, 16, 19, 24, 19, 16, 12, 7, 9, 12, 16, 21, 16, 12, 9, 7];
-
-  // Play-mode music styles (v4): lively = the original chiptune;
-  // romantic = soft slow sine arpeggio; epic = heavy bass + driving
-  // beat. The letter screen always uses the gentle LETTER_NOTES.
+  // Play-mode music styles (v7 redesign — the v4 trio sounded too alike):
+  // lively is fast + bright, romantic is slow + soft, epic is heavy +
+  // driving. Tempo, waveform, bass and percussion all differ on purpose.
   var PLAY_STYLES = {
-    lively:   { stepDur: 0.107, label: 'lively' },
-    romantic: { stepDur: 0.22,  label: 'romantic' },
-    epic:     { stepDur: 0.13,  label: 'epic' }
+    lively:   { stepDur: 0.094, label: 'lively' },   // 16ths @ ~160 BPM
+    romantic: { stepDur: 0.25,  label: 'romantic' }, // 8ths @ ~60 BPM
+    epic:     { stepDur: 0.125, label: 'epic' }      // 16ths @ ~120 BPM
   };
-  // Romantic lead: slow C-major arpeggio, soft sine, one note per step.
+  // Romantic lead: slow warm arpeggio over Cmaj7 / Am7 / Fmaj7 / G7,
+  // one note every other step, soft sine, long notes.
   var ROMANTIC_LEAD = [
-    12, null, 16, null, 19, null, 24, 19,
-    16, null, 12, null, 16, 19, 21, null,
-    12, null, 16, null, 19, null, 24, 19,
-    16, 12, 9, 7, 12, null, null, null
+    3, null, 7, null, 10, null, 14, null,
+    12, null, 10, null, 7, null, 3, null,
+    0, null, 3, null, 7, null, 10, null,
+    12, null, 10, null, 7, null, 3, null,
+    -4, null, 0, null, 3, null, 7, null,
+    10, null, 7, null, 3, null, 0, null,
+    -2, null, 2, null, 5, null, 8, null,
+    10, null, 8, null, 5, null, 2, null
   ];
-  // Epic: driving minor-key lead + heavy bass roots per bar.
+  // Warm pad roots per bar for the romantic style.
+  var ROMANTIC_PAD = [-21, -24, -28, -26]; // C3 A2 F2 G2
+  // Epic: driving D-minor lead + heavy sawtooth bass + kick drum.
   var EPIC_LEAD = [
-    0, null, 0, null, 7, null, 0, null,
-    12, null, 10, 7, 0, null, -5, null,
-    0, null, 0, null, 7, null, 3, null,
-    5, 3, 0, null, -5, null, 0, null
+    5, null, 5, null, 8, null, 5, null,
+    12, null, 8, null, 5, null, 3, null,
+    5, null, 5, null, 8, null, 12, null,
+    17, 12, 8, null, 5, null, 3, null,
+    5, null, 5, null, 8, null, 5, null,
+    12, null, 10, null, 8, null, 5, null,
+    12, null, 10, null, 8, null, 5, null,
+    3, null, 1, null, 0, null, null, null
   ];
-  var EPIC_BASS = [-24, -24, -19, -26]; // A2 A2 E2 G2, one root per bar
+  var EPIC_BASS = [-31, -31, -35, -33]; // D2 D2 Bb1 C2, one root per bar
+
+  // Letter music, one per background (v7): the same three moods as the
+  // play music, but gentler — each background has its own letter song.
+  // stepDur is per step; notes are semitone offsets from A4.
+  var LETTER_STYLES = {
+    lively: {
+      stepDur: 0.30, wave: 'sine', vol: 0.15, pad: -21,
+      notes: [15, 19, 22, 27, 24, 22, 19, 15,
+              17, 19, 22, 24, 27, 24, 19, 15]
+    },
+    romantic: {
+      stepDur: 0.55, wave: 'sine', vol: 0.14, pad: -21,
+      notes: [15, 19, 22, 26, 22, 19, 15, 12,
+              12, 15, 19, 24, 19, 15, 12, 7]
+    },
+    epic: {
+      stepDur: 0.50, wave: 'triangle', vol: 0.13, pad: -19,
+      notes: [17, 20, 24, 29, 24, 20, 17, 12,
+              12, 17, 20, 24, 20, 17, 12, 5]
+    }
+  };
 
   function AudioEngine() {
     this.ctx = null;
@@ -130,37 +163,48 @@
       var bar = Math.floor(step / 16) % 4;
       var inBar = step % 16;
       if (this.style === 'romantic') {
-        // Soft slow arpeggio (sine) + a very soft low pad each bar.
+        // Slow + soft: long sine notes over warm chords, low pad per bar.
         var rn = ROMANTIC_LEAD[step % ROMANTIC_LEAD.length];
         if (rn !== null && rn !== undefined) {
-          this._tone(noteFreq(rn), when, 0.5, 'sine', 0.12);
+          this._tone(noteFreq(rn), when, 0.9, 'sine', 0.11);
         }
-        if (step % 16 === 0) this._tone(noteFreq(-12), when, 1.8, 'sine', 0.05);
+        if (step % 16 === 0) this._tone(noteFreq(ROMANTIC_PAD[bar]), when, 3.5, 'triangle', 0.04);
       } else if (this.style === 'epic') {
-        // Heavy bass on every 8th + driving minor-key lead.
+        // Heavy + driving: kick thump on every beat, sawtooth bass on
+        // every 8th, sustained sawtooth lead in D minor.
+        if (inBar % 4 === 0) {
+          this._tone(noteFreq(-36), when, 0.2, 'sine', 0.30);
+        }
         if (inBar % 2 === 0) {
-          this._tone(noteFreq(EPIC_BASS[bar]), when, 0.2, 'sawtooth', 0.28);
+          this._tone(noteFreq(EPIC_BASS[bar]), when, 0.18, 'sawtooth', 0.20);
         }
         var en = EPIC_LEAD[step % EPIC_LEAD.length];
         if (en !== null && en !== undefined) {
-          this._tone(noteFreq(en), when, 0.16, 'square', 0.11);
+          this._tone(noteFreq(en), when, 0.22, 'sawtooth', 0.10);
         }
       } else {
-        // Lively: the original chiptune (square lead + triangle bass).
+        // Lively: fast + bright — square lead, bouncy triangle bass on
+        // every beat, tiny high tick on the off-beats for sparkle.
         if (inBar % 4 === 0) {
-          this._tone(noteFreq(CHIP_BASS[bar]), when, 0.22, 'triangle', 0.22);
+          this._tone(noteFreq(CHIP_BASS[bar]), when, 0.16, 'triangle', 0.20);
+        }
+        if (inBar % 2 === 1) {
+          this._tone(6000, when, 0.03, 'sine', 0.03);
         }
         var n = CHIP_LEAD[step % CHIP_LEAD.length];
         if (n !== null && n !== undefined) {
-          this._tone(noteFreq(n), when, 0.14, 'square', 0.10);
+          this._tone(noteFreq(n), when, 0.10, 'square', 0.10);
         }
       }
     } else if (this.mode === 'letter') {
-      var note = LETTER_NOTES[step % LETTER_NOTES.length];
-      this._tone(noteFreq(note), when, 0.9, 'sine', 0.16);
+      // One letter song per background: same mood as its play music,
+      // gentler. Notes/wave/tempo all come from LETTER_STYLES.
+      var ls = LETTER_STYLES[this.style] || LETTER_STYLES.lively;
+      var note = ls.notes[step % ls.notes.length];
+      this._tone(noteFreq(note), when, ls.stepDur * 1.6, ls.wave, ls.vol);
       // Soft low pad every bar.
       if (step % 8 === 0) {
-        this._tone(noteFreq(-12), when, 1.8, 'triangle', 0.05);
+        this._tone(noteFreq(ls.pad), when, ls.stepDur * 8, 'triangle', 0.04);
       }
     }
   };
@@ -178,10 +222,12 @@
     if (!this._ensure()) return;
     this.resume();
     this.mode = mode;
-    // Play-mode style (v4): lively / romantic / epic; unknown -> lively.
-    // The letter mode always uses the same gentle arpeggio.
-    this.style = mode === 'play' && PLAY_STYLES[style] ? style : 'lively';
-    this._stepDur = mode === 'play' ? PLAY_STYLES[this.style].stepDur : 0.45;
+    // Style (v7): lively / romantic / epic; unknown -> lively. The style
+    // picks both the play music and the letter music for the background.
+    this.style = PLAY_STYLES[style] ? style : 'lively';
+    this._stepDur = mode === 'play'
+      ? PLAY_STYLES[this.style].stepDur
+      : LETTER_STYLES[this.style].stepDur;
     this._step = 0;
     this._nextTime = this.ctx.currentTime + 0.06;
     if (!this._timer) {
@@ -190,13 +236,16 @@
     }
   };
 
-  // Test hook: the playback parameters for a style (tempo + lead notes).
+  // Test hook: the playback parameters for a style, play + letter.
   AudioEngine.prototype.getStyleParams = function (style) {
     var name = style && PLAY_STYLES[style] ? style : 'lively';
     return {
       style: name,
       stepDur: PLAY_STYLES[name].stepDur,
-      leadNotes: name === 'romantic' ? ROMANTIC_LEAD : name === 'epic' ? EPIC_LEAD : CHIP_LEAD
+      leadNotes: name === 'romantic' ? ROMANTIC_LEAD : name === 'epic' ? EPIC_LEAD : CHIP_LEAD,
+      letterStepDur: LETTER_STYLES[name].stepDur,
+      letterWave: LETTER_STYLES[name].wave,
+      letterNotes: LETTER_STYLES[name].notes
     };
   };
 
