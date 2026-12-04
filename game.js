@@ -248,7 +248,7 @@
     ];
 
     function emitHud() {
-      if (cb.onHud) cb.onHud({ lives: lives, score: score, progress: progress, dodged: dodged });
+      if (cb.onHud) cb.onHud({ lives: lives, score: score, progress: progress, dodged: dodged, remaining: Math.max(0, Math.ceil(GAME_DURATION - elapsed)) });
     }
 
     function pickKind() {
@@ -876,15 +876,24 @@
       var geo = planetGeom();
       var px = geo.x, py = geo.y, r = geo.r;
       var ppal = PLANET_PALETTES[planetType];
-      // Soft glow so the far-away planet reads as a tiny light.
-      var haloA = 0.45 * (1 - clamp(r / 120, 0, 1)) * (1 - geo.ground);
+      // Soft glow so the far-away planet reads as a tiny light, plus a
+      // wider haze so it feels distant — scenery, not something to
+      // fly into. The glow fades as the planet grows into the horizon.
+      var haloA = 0.65 * (1 - clamp(r / 120, 0, 1)) * (1 - geo.ground);
       if (haloA > 0.01) {
-        var halo = ctx.createRadialGradient(px, py, r * 0.4, px, py, r * 2.2 + 12);
+        var halo = ctx.createRadialGradient(px, py, r * 0.4, px, py, r * 3 + 18);
         halo.addColorStop(0, 'rgba(' + ppal.halo + ', ' + haloA + ')');
         halo.addColorStop(1, 'rgba(' + ppal.halo + ', 0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(px, py, r * 2.2 + 12, 0, Math.PI * 2);
+        ctx.arc(px, py, r * 3 + 18, 0, Math.PI * 2);
+        ctx.fill();
+        var wisp = ctx.createRadialGradient(px, py, r, px, py, r * 4.5 + 26);
+        wisp.addColorStop(0, 'rgba(' + ppal.halo + ', ' + (haloA * 0.35) + ')');
+        wisp.addColorStop(1, 'rgba(' + ppal.halo + ', 0)');
+        ctx.fillStyle = wisp;
+        ctx.beginPath();
+        ctx.arc(px, py, r * 4.5 + 26, 0, Math.PI * 2);
         ctx.fill();
       }
       var g = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, r * 0.1, px, py, r);
@@ -1355,8 +1364,9 @@
       ctx.restore();
     }
 
-    // Hint next to the planet: fly here to read the letter. Small,
-    // fades out as we land. Shown in trial mode too.
+    // Hint next to the planet: the goal is surviving the clock, not
+    // steering the ship onto the planet — the planet is scenery, the
+    // ship can never touch it. Small, fades out as we land. Trial too.
     function drawPlanetHint(ctx) {
       if (state !== 'playing' && state !== 'landing') return;
       var fade = state === 'landing' ? Math.max(0, 1 - landingT / LAND_ZOOM) : 1;
@@ -1369,7 +1379,7 @@
       ctx.textBaseline = 'top';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,10,40,0.7)';
-      var tx = lang === 'en' ? 'Reach this planet to read the letter' : '飞到这颗星球，才能读到信';
+      var tx = lang === 'en' ? 'Dodge the meteors — survive 30 seconds to arrive' : '躲开陨石，坚持 30 秒就能抵达';
       ctx.strokeText(tx, W / 2, geo.y + geo.r + 8);
       ctx.fillStyle = '#ffffff';
       ctx.fillText(tx, W / 2, geo.y + geo.r + 8);

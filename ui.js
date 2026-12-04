@@ -35,8 +35,6 @@
       trialAuthor: '星语飞船',
       difficulty: '通关难度',
       easy: '简单', medium: '中等', hard: '困难', challenge: '挑战',
-      musicStyle: '音乐风格',
-      musicLively: '轻快', musicRomantic: '浪漫', musicEpic: '史诗',
       customize: '自定义外观',
       rocketLabel: '火箭类型',
       rocketClassic: '经典火箭', rocketCartoon: '卡通飞船', rocketFuture: '未来星舰',
@@ -45,10 +43,12 @@
       planetLabel: '星球类型',
       planetEarth: '蓝色地球', planetPink: '粉色梦幻', planetCrystal: '冰蓝水晶',
       assistLabel: '导弹护航',
+      assistNo: '否', assistYes: '是',
+      remainBefore: '还有 ', remainAfter: ' 秒抵达', arrived: '已抵达',
       clearCountPrefix: '当前通关次数：',
       clearCountSuffix: '',
-      letterHookWith: '有一封写给 {name} 的信在等你，飞到那颗星球才能读到',
-      letterHookNoName: '有一封信在等你，飞到那颗星球才能读到',
+      letterHookWith: '有一封写给 {name} 的信在等你，坚持 30 秒抵达星球就能读到',
+      letterHookNoName: '有一封信在等你，坚持 30 秒抵达星球就能读到',
       createBtn: '生成邀请码',
       messageRequired: '请先写下想说的话。',
       createFailed: '创建失败，请稍后再试。',
@@ -71,7 +71,6 @@
       loadFailed: '加载失败，请检查网络后重试。',
       lives: '生命',
       score: '分数',
-      progress: '前往目标星球',
       gameOver: '飞船坠毁了……',
       yourScore: '你的分数',
       retry: '再飞一次',
@@ -102,8 +101,6 @@
       trialAuthor: 'Starship Message',
       difficulty: 'Difficulty',
       easy: 'Easy', medium: 'Medium', hard: 'Hard', challenge: 'Challenge',
-      musicStyle: 'Music style',
-      musicLively: 'Upbeat', musicRomantic: 'Romantic', musicEpic: 'Epic',
       customize: 'Customise Look',
       rocketLabel: 'Rocket',
       rocketClassic: 'Classic Rocket', rocketCartoon: 'Cartoon Ship', rocketFuture: 'Future Starship',
@@ -112,10 +109,12 @@
       planetLabel: 'Planet',
       planetEarth: 'Blue Earth', planetPink: 'Pink Dream', planetCrystal: 'Ice Crystal',
       assistLabel: 'Missile Escort',
+      assistNo: 'No', assistYes: 'Yes',
+      remainBefore: 'Arriving in ', remainAfter: 's', arrived: 'Arrived',
       clearCountPrefix: 'Cleared ',
       clearCountSuffix: ' times',
-      letterHookWith: 'A letter for {name} is waiting — fly to that planet to read it',
-      letterHookNoName: 'A letter is waiting for you — fly to that planet to read it',
+      letterHookWith: 'A letter for {name} is waiting — survive 30 seconds to reach the planet and read it',
+      letterHookNoName: 'A letter is waiting for you — survive 30 seconds to reach the planet and read it',
       createBtn: 'Generate Invite Code',
       messageRequired: 'Please write your message first.',
       createFailed: 'Could not create the game. Please try again.',
@@ -138,7 +137,6 @@
       loadFailed: 'Could not load the game. Please check your connection.',
       lives: 'Lives',
       score: 'Score',
-      progress: 'To the target planet',
       gameOver: 'Your ship was destroyed…',
       yourScore: 'Your score',
       retry: 'Fly Again',
@@ -154,11 +152,19 @@
 
   var lang = A.Storage.get('sm_lang', 'zh');
   if (!I18N[lang]) lang = 'zh';
-  function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N.zh[key] || key; }
+  function t(key) {
+    // NOTE: a translation may legitimately be '' (e.g. zh clearCountSuffix),
+    // so check key presence instead of truthiness — '' || fallback would
+    // wrongly return the key itself.
+    if (I18N[lang] && key in I18N[lang]) return I18N[lang][key];
+    if (key in I18N.zh) return I18N.zh[key];
+    return key;
+  }
 
   function applyLang() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
     document.title = t('title');
+    $('langBtn').textContent = t('langBtn');
     var els = document.querySelectorAll('[data-i18n]');
     for (var i = 0; i < els.length; i++) {
       els[i].textContent = t(els[i].getAttribute('data-i18n'));
@@ -211,11 +217,17 @@
   var currentConfig = null; // {message, difficulty, code}
   var rafId = null;
   var lastTs = 0;
+  var lastRemainText = null; // countdown text, so the DOM updates once per second
   var keys = {};
   var dragging = false;
   var pendingConfig = null; // config loaded by code, waiting for the player to tap 开始游戏
   var custom = { rocket: 'classic', background: 'nebula', planet: 'earth' };
   var assistMode = false;
+
+  // Music follows the background (no separate music picker any more):
+  // deep nebula -> epic, aurora night -> romantic, dreamy clouds -> lively.
+  var BG_MUSIC = { nebula: 'epic', aurora: 'romantic', cloud: 'lively' };
+  function musicForBackground(bg) { return BG_MUSIC[bg] || 'lively'; }
 
   // Enter-page info (v4), shown after a code loads its config: how many
   // times this code has been cleared and the letter hook.
@@ -252,6 +264,14 @@
     $('scoreVal').textContent = String(h.score);
     $('progressFill').style.width = Math.min(100, h.progress) + '%';
     $('progressPct').textContent = Math.floor(Math.min(100, h.progress)) + '%';
+    // Countdown next to the progress bar: the goal is surviving the
+    // clock, not steering the ship onto the planet.
+    var rem = $('remainVal');
+    if (rem) {
+      var secs = (typeof h.remaining === 'number') ? h.remaining : null;
+      var text = secs === null ? '' : (secs > 0 ? t('remainBefore') + secs + t('remainAfter') : t('arrived'));
+      if (text !== lastRemainText) { rem.textContent = text; lastRemainText = text; }
+    }
   }
 
   // Three-part letter: "To: <recipient>" on top, the message in the
@@ -342,7 +362,8 @@
     });
     game.start();
     A.Audio.resume();
-    A.Audio.startMusic('play', currentConfig.musicStyle || 'lively');
+    // Music is decided by the background, not by a separate picker.
+    A.Audio.startMusic('play', musicForBackground(currentConfig.backgroundType || 'nebula'));
     lastTs = 0;
     rafId = requestAnimationFrame(loop);
   }
@@ -426,7 +447,11 @@
       optBtns[oi].addEventListener('click', function () {
         var group = this.getAttribute('data-group');
         var value = this.getAttribute('data-value');
-        custom[group] = value;
+        if (group === 'assist') {
+          assistMode = (value === 'yes');
+        } else {
+          custom[group] = value;
+        }
         var sibs = document.querySelectorAll('.opt-btn[data-group="' + group + '"]');
         for (var si = 0; si < sibs.length; si++) {
           sibs[si].classList.toggle('selected', sibs[si] === this);
@@ -434,9 +459,6 @@
         A.Audio.sfx('click');
       });
     }
-    $('assistCheck').addEventListener('change', function () {
-      assistMode = !!this.checked;
-    });
     $('createForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var message = $('msgInput').value.trim();
@@ -450,7 +472,7 @@
         recipient: recipient,
         author: author,
         difficulty: $('diffSelect').value,
-        musicStyle: $('musicSelect').value,
+        musicStyle: musicForBackground(custom.background),
         rocketType: custom.rocket,
         backgroundType: custom.background,
         planetType: custom.planet,
@@ -460,7 +482,7 @@
         $('codeBig').textContent = res.code;
         $('shareLink').textContent = link;
         $('shareLink').href = link;
-        currentConfig = { message: message, recipient: recipient, author: author, difficulty: $('diffSelect').value, musicStyle: $('musicSelect').value, rocketType: custom.rocket, backgroundType: custom.background, planetType: custom.planet, assistMode: assistMode, code: res.code };
+        currentConfig = { message: message, recipient: recipient, author: author, difficulty: $('diffSelect').value, musicStyle: musicForBackground(custom.background), rocketType: custom.rocket, backgroundType: custom.background, planetType: custom.planet, assistMode: assistMode, code: res.code };
         showScreen('screen-code');
       }).catch(function () {
         errEl.textContent = t('createFailed');

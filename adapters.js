@@ -238,39 +238,154 @@
   };
 
   /* ---------------- Network ----------------
-   * Talks to the same origin (server.py). Later: wx.request.
+   * Two backends, one interface:
+   *  - Online (hosted on GitHub Pages, *.github.io): Supabase, the
+   *    free cloud database. Data lives in public.games and is only
+   *    reachable through three security-definer RPC functions (RLS is
+   *    on with no permissive table policies, so the table itself
+   *    cannot be read directly).
+   *  - Local (localhost / 127.0.0.1 / file): the same-origin server.py.
+   * Trial mode (0000) never touches any backend.
+   * The anon key below is Supabase's publishable client key: it is
+   * meant to be embedded in frontend code. The key alone cannot read
+   * the table — RLS + RPC-only access is what protects the data.
    */
+  var SUPABASE_URL = 'https://zjtdvaqgpskpexygvbkn.supabase.co';
+  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqdGR2YXFncHNrcGV4eWd2YmtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODEwMzMsImV4cCI6MjExMTk1NzAzM30.w7ZWAFhv-o73pSTqzhuTpuNgwUsIZ5p4lFYvKoMEdm0';
+
+  function useSupabase() {
+    try {
+      var host = (global.location && global.location.hostname) || '';
+      return /\.github\.io$/.test(host);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Invite codes: 6 chars, ambiguous 0/O/1/I excluded — the same
+  // alphabet as server.py, so codes look identical on both backends.
+  var CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  function makeCode() {
+    var code = '';
+    for (var i = 0; i < 6; i++) {
+      code += CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
+    }
+    return code;
+  }
+
+  function supabaseRpc(fn, params) {
+    return global.fetch(SUPABASE_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(params)
+    }).then(function (res) {
+      if (!res.ok) throw new Error('network_error');
+      return res.json();
+    });
+  }
+
+  // Supabase rows use snake_case; the UI uses camelCase — normalize
+  // here so the rest of the app never sees the difference.
+  function mapGameRow(row) {
+    if (!row) return null;
+    return {
+      code: row.code,
+      message: row.message,
+      recipient: row.recipient || '',
+      author: row.author || '',
+      difficulty: row.difficulty || 'medium',
+      rocketType: row.rocket_type || 'classic',
+      backgroundType: row.background_type || 'nebula',
+      planetType: row.planet_type || 'earth',
+      musicStyle: row.music_style || 'lively',
+      assistMode: row.assist_mode === true,
+      clears: row.clears || 0
+    };
+  }
+
+  var MAX_CODE_ATTEMPTS = 20; // give up instead of ever overwriting a game
+
   var Net = {
     createGame: function (payload) {
-      return global.fetch('/api/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }).then(function (res) {
-        if (!res.ok) return res.json().then(function (j) {
-          throw new Error(j.error || 'create_failed');
-        });
-        return res.json();
-      });
-    },
-    getGame: function (code) {
-      return global.fetch('/api/game?code=' + encodeURIComponent(code))
-        .then(function (res) {
-          if (res.status === 404) throw new Error('not_found');
-          if (!res.ok) throw new Error('network_error');
+      if (!useSupabase()) {
+        return global.fetch('/api/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (res) {
+          if (!res.ok) return res.json().then(function (j) {
+            throw new Error(j.error || 'create_failed');
+          });
           return res.json();
         });
+      }
+      // Online: the client generates the code. If the RPC answers
+      // {"error":"code_exists"} the code is taken — try a fresh one.
+      var attempt = 0;
+      function tryOnce() {
+        var code = makeCode();
+        return supabaseRpc('create_game', {
+          p_code: code,
+          p_recipient: payload.recipient || '',
+          p_message: payload.message,
+          p_author: payload.author || '',
+          p_difficulty: payload.difficulty || 'medium',
+          p_rocket_type: payload.rocketType || 'classic',
+          p_background_type: payload.backgroundType || 'nebula',
+          p_planet_type: payload.planetType || 'earth',
+          p_music_style: payload.musicStyle || 'lively',
+          p_assist_mode: payload.assistMode === true
+        }).then(function (row) {
+          if (row && row.error === 'code_exists') {
+            attempt++;
+            if (attempt >= MAX_CODE_ATTEMPTS) throw new Error('code_exhausted');
+            return tryOnce();
+          }
+          return { code: code };
+        });
+      }
+      return tryOnce();
+    },
+    getGame: function (code) {
+      if (!useSupabase()) {
+        return global.fetch('/api/game?code=' + encodeURIComponent(code))
+          .then(function (res) {
+            if (res.status === 404) throw new Error('not_found');
+            if (!res.ok) throw new Error('network_error');
+            return res.json();
+          });
+      }
+      return supabaseRpc('get_game', { p_code: code }).then(function (row) {
+        if (!row) throw new Error('not_found');
+        return mapGameRow(row);
+      }).catch(function (e) {
+        if (e && e.message === 'not_found') throw e;
+        throw new Error('network_error');
+      });
     },
     // Report one win for a real invite code (v4 clear count).
     // Resolves to {clears} — the latest count for that code.
     postClear: function (code) {
-      return global.fetch('/api/clear', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: code })
-      }).then(function (res) {
-        if (!res.ok) throw new Error('clear_failed');
-        return res.json();
+      if (!useSupabase()) {
+        return global.fetch('/api/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: code })
+        }).then(function (res) {
+          if (!res.ok) throw new Error('clear_failed');
+          return res.json();
+        });
+      }
+      return supabaseRpc('increment_clears', { p_code: code }).then(function (n) {
+        if (n === null || n === undefined) throw new Error('not_found');
+        return { clears: n };
+      }).catch(function (e) {
+        if (e && e.message === 'not_found') throw e;
+        throw new Error('clear_failed');
       });
     }
   };

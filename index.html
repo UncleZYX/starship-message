@@ -76,11 +76,6 @@
     background: linear-gradient(180deg, #ffd678, #ffb347); color: #3a1c00;
     border-color: #ffd678;
   }
-  .check-row {
-    display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
-    margin: 14px 0 6px; cursor: pointer;
-  }
-  .check-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #ffb347; }
   .share-link {
     display: block; word-break: break-all; text-align: center; color: #9fd8ff;
     font-size: 13px; margin: 8px 0 4px; text-decoration: none;
@@ -93,6 +88,7 @@
   }
   .hud .lives { color: #ff8fa3; white-space: nowrap; }
   .hud .score { white-space: nowrap; }
+  .hud .remain { white-space: nowrap; color: #ffe9ad; }
   .progress-wrap { flex: 1; display: flex; align-items: center; gap: 6px; }
   .progress-track {
     flex: 1; height: 12px; background: rgba(255,255,255,0.18);
@@ -168,12 +164,6 @@
         <option value="hard" data-i18n="hard">困难</option>
         <option value="challenge" data-i18n="challenge">挑战</option>
       </select>
-      <label for="musicSelect" data-i18n="musicStyle">音乐风格</label>
-      <select id="musicSelect">
-        <option value="lively" selected data-i18n="musicLively">轻快</option>
-        <option value="romantic" data-i18n="musicRomantic">浪漫</option>
-        <option value="epic" data-i18n="musicEpic">史诗</option>
-      </select>
       <button class="btn secondary small" type="button" id="customToggle" data-i18n="customize">自定义外观</button>
       <div id="customPanel" style="display:none">
         <label data-i18n="rocketLabel">火箭类型</label>
@@ -194,7 +184,11 @@
           <button type="button" class="opt-btn" data-group="planet" data-value="pink" data-i18n="planetPink">粉色梦幻</button>
           <button type="button" class="opt-btn" data-group="planet" data-value="crystal" data-i18n="planetCrystal">冰蓝水晶</button>
         </div>
-        <label class="check-row"><input id="assistCheck" type="checkbox"> <span data-i18n="assistLabel">导弹护航</span></label>
+        <label data-i18n="assistLabel">导弹护航</label>
+        <div class="opt-row">
+          <button type="button" class="opt-btn selected" data-group="assist" data-value="no" data-i18n="assistNo">否</button>
+          <button type="button" class="opt-btn" data-group="assist" data-value="yes" data-i18n="assistYes">是</button>
+        </div>
       </div>
       <div class="error" id="createError"></div>
       <button class="btn" type="submit" data-i18n="createBtn">生成邀请码</button>
@@ -253,6 +247,7 @@
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
         <span class="planet-dot"></span>
         <span id="progressPct">0%</span>
+        <span class="remain" id="remainVal"></span>
       </div>
     </div>
     <div class="canvas-wrap">
