@@ -80,7 +80,7 @@
       playAgain: '再玩一次',
       musicOn: '音乐：开',
       musicOff: '音乐：关',
-      howTo: '按住屏幕任意位置拖动虚拟摇杆，或用方向键 / WASD 移动，躲开陨石！',
+      howTo: '按住屏幕任意位置拖动虚拟摇杆，飞船跟着你的手指走；或用方向键 / WASD 移动，躲开陨石！',
       sensLabel: '摇杆灵敏度',
       shareWechat: '分享到微信',
       wechatShareTitle: '分享到微信',
@@ -153,7 +153,7 @@
       playAgain: 'Play Again',
       musicOn: 'Music: On',
       musicOff: 'Music: Off',
-      howTo: 'Hold anywhere on the screen to drag the virtual joystick, or use arrow keys / WASD to move. Dodge the meteors!',
+      howTo: 'Hold anywhere on the screen to drag the virtual joystick — the ship follows your finger exactly; or use arrow keys / WASD to move. Dodge the meteors!',
       sensLabel: 'Joystick Sensitivity',
       shareWechat: 'Share to WeChat',
       wechatShareTitle: 'Share to WeChat',
@@ -168,8 +168,8 @@
   if (!I18N[lang]) lang = 'zh';
   // True when the page is open inside WeChat's built-in browser.
   var inWeChat = /MicroMessenger/i.test(navigator.userAgent || '');
-  // Joystick sensitivity 0-100, 50 = the v8 feel. Saved so the slider
-  // remembers where the player left it.
+  // Joystick sensitivity 0-100, 50 = 1:1 (the ship moves exactly as far
+  // as the finger). Saved so the slider remembers where the player left it.
   var sens = clampSens(A.Storage.get('sm_sens', 50));
   function clampSens(v) {
     var n = Math.round(Number(v));

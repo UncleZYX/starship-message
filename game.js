@@ -39,11 +39,13 @@
  *   - Custom looks (v4): rocket / background / planet, 3 options each,
  *     chosen when the game is created. Assist mode adds a mini-missile
  *     that orbits the ship and dashes out to shatter nearby meteors.
- *   - Controls (v8): a floating virtual joystick — touch/click anywhere
- *     and a semi-transparent, finger-sized joystick appears there; drag
- *     to steer (analog: a small push drifts, a full push flies), lift to
- *     dismiss. It reappears at the next touch point, so the finger never
- *     covers the ship. WASD / arrows still work.
+ *   - Controls (v11): a floating virtual joystick — touch/click anywhere
+ *     and a semi-transparent, finger-sized joystick appears there. The
+ *     ship mirrors the finger's displacement exactly (position control,
+ *     no velocity, no acceleration, no inertia): ship = anchor +
+ *     (finger - origin) * (sensitivity / 50). Sensitivity 50 = 1:1.
+ *     Lift to dismiss; it reappears at the next touch point, so the
+ *     finger never covers the ship. WASD / arrows still work.
  */
 (function (global) {
   'use strict';
@@ -195,7 +197,9 @@
     var JOY_R = 40;                  // max knob travel from the origin (logical px)
     var JOY_BASE_R = 55;             // base circle radius — about one finger wide
     var JOY_KNOB_R = 22;             // knob radius — about one finger wide
-    var joySensitivity = 50;         // 0..100, 50 = the v8 feel (see setSensitivity)
+    var joySensitivity = 50;         // 0..100, 50 = 1:1 (see setJoystick)
+    var joyAnchor = null;            // ship position when the joystick was pressed
+    var joyOrigin = null;            // raw touch point the joystick was born at
     var meteors = [];
     var particles = [];
     var powerup = null;              // {type:'heart'|'bolt', x, y, ...}
@@ -546,6 +550,7 @@
       ship.tilt = 0;
       target = null;
       joy = null;
+      joyAnchor = null; joyOrigin = null;
       move.x = 0; move.y = 0;
       emitHud();
     }
@@ -556,26 +561,40 @@
     function setTarget(x, y) { target = { x: clamp(x, 20, W - 20), y: clamp(y, 40, H - 30) }; }
     function clearTarget() { target = null; }
 
-    // Floating virtual joystick (v8): appears where the finger lands,
-    // vanishes on release, reappears at the next touch point — so the
-    // finger never covers the ship. The knob offset is the move vector
-    // (analog: a small push drifts slowly, a full push flies at full
-    // speed). The origin is clamped so the base circle stays on screen.
+    // Floating virtual joystick (v11): DIRECT position control — no
+    // velocity, no acceleration, no inertia. 指哪打哪: the ship mirrors
+    // the finger's displacement exactly:
+    //   ship = anchor + (finger - origin) * (sensitivity / 50)
+    // Sensitivity is ONLY this amplitude ratio (50 = 1:1, the ship moves
+    // exactly as far as the finger; 100 = 2:1; 0 = the ship does not
+    // move). The origin is the RAW touch point, never clamped, so the
+    // displacement is exact even near the screen edge. The ship stops
+    // the instant the finger stops — there is no velocity state to
+    // decay, and the position is set here, on the pointer event, not
+    // in the next frame. The knob (drawn) is still clamped to JOY_R
+    // around the origin so it looks like a joystick; the ship follows
+    // the finger's full displacement, not the knob's.
     function setJoystick(ox, oy, px, py) {
-      ox = clamp(ox, JOY_BASE_R, W - JOY_BASE_R);
-      oy = clamp(oy, JOY_BASE_R, H - JOY_BASE_R);
-      var dx = px - ox, dy = py - oy;
-      var d = Math.sqrt(dx * dx + dy * dy);
-      if (d > JOY_R) { dx = dx / d * JOY_R; dy = dy / d * JOY_R; }
-      joy = { ox: ox, oy: oy, kx: ox + dx, ky: oy + dy };
-      // Sensitivity scales the response: 50 = the v8 feel (full push =
-      // full speed); 100 = half a push already flies at full speed;
-      // 0 = the joystick does nothing. Keyboard is unaffected.
+      if (state !== 'playing') return;
+      if (!joy) {
+        joyAnchor = { x: ship.x, y: ship.y };
+        joyOrigin = { x: ox, y: oy };
+      }
+      var dx = px - joyOrigin.x, dy = py - joyOrigin.y;
+      var kd = Math.sqrt(dx * dx + dy * dy);
+      var kx = dx, ky = dy;
+      if (kd > JOY_R) { kx = dx / kd * JOY_R; ky = dy / kd * JOY_R; }
+      joy = { ox: joyOrigin.x, oy: joyOrigin.y, kx: joyOrigin.x + kx, ky: joyOrigin.y + ky };
       var k = joySensitivity / 50;
-      move.x = clamp(dx / JOY_R * k, -1, 1);
-      move.y = clamp(dy / JOY_R * k, -1, 1);
+      ship.x = clamp(joyAnchor.x + dx * k, 22, W - 22);
+      ship.y = clamp(joyAnchor.y + dy * k, 50, H - 30);
+      ship.tilt = clamp(dx * k * 0.004, -0.3, 0.3);
+      move.x = 0; move.y = 0;
     }
-    function clearJoystick() { joy = null; move.x = 0; move.y = 0; }
+    function clearJoystick() { joy = null; joyAnchor = null; joyOrigin = null; move.x = 0; move.y = 0; }
+    // Sensitivity is the amplitude ratio between the finger's push and
+    // the ship's movement (50 = 1:1, 100 = 2:1, 0 = the ship does not
+    // move). Keyboard is unaffected.
     function setSensitivity(v) { joySensitivity = clamp(Math.round(Number(v) || 0), 0, 100); }
     function getState() {
       return { state: state, lives: lives, score: score, progress: progress, dodged: dodged };
