@@ -82,6 +82,11 @@
       musicOff: '音乐：关',
       howTo: '按住屏幕任意位置拖动虚拟摇杆，或用方向键 / WASD 移动，躲开陨石！',
       sensLabel: '摇杆灵敏度',
+      shareWechat: '分享到微信',
+      wechatShareTitle: '分享到微信',
+      wechatShareTipIn: '点右上角 … → 发送给朋友，就会发一张卡片出去。',
+      wechatShareTipOut: '用微信扫一扫上面的二维码，在微信里打开，再点右上角 … → 发送给朋友，就能发一张卡片。',
+      close: '关闭',
       codeLabel: '邀请码'
     },
     en: {
@@ -150,12 +155,19 @@
       musicOff: 'Music: Off',
       howTo: 'Hold anywhere on the screen to drag the virtual joystick, or use arrow keys / WASD to move. Dodge the meteors!',
       sensLabel: 'Joystick Sensitivity',
+      shareWechat: 'Share to WeChat',
+      wechatShareTitle: 'Share to WeChat',
+      wechatShareTipIn: 'Tap … at the top right, then "Send to Friends" — it goes out as a card.',
+      wechatShareTipOut: 'Scan the QR code with WeChat to open it there, then tap … at the top right and "Send to Friends" to share it as a card.',
+      close: 'Close',
       codeLabel: 'Code'
     }
   };
 
   var lang = A.Storage.get('sm_lang', 'zh');
   if (!I18N[lang]) lang = 'zh';
+  // True when the page is open inside WeChat's built-in browser.
+  var inWeChat = /MicroMessenger/i.test(navigator.userAgent || '');
   // Joystick sensitivity 0-100, 50 = the v8 feel. Saved so the slider
   // remembers where the player left it.
   var sens = clampSens(A.Storage.get('sm_sens', 50));
@@ -166,7 +178,6 @@
   }
   function applySens(v) {
     sens = clampSens(v);
-    $('sensSlider').value = String(sens);
     $('sensValue').textContent = String(sens);
     A.Storage.set('sm_sens', sens);
     if (game) game.setSensitivity(sens);
@@ -448,7 +459,12 @@
       A.Audio.sfx('click');
     });
     // Joystick sensitivity slider (home screen, 0-100).
+    // NOTE: never write back to the slider's own value inside the
+    // input handler — on iOS that fights the drag and the number
+    // freezes when sliding fast. Only the display span is updated
+    // live; the slider's position is set once here, at load.
     $('sensSlider').addEventListener('input', function () { applySens(this.value); });
+    $('sensSlider').value = String(sens);
     applySens(sens);
     $('musicBtn').addEventListener('click', function () {
       A.Audio.setMuted(!A.Audio.isMuted());
@@ -523,10 +539,41 @@
       });
     });
 
+  function currentShareLink() {
+    var a = $('shareLink');
+    return (a && a.href) || (window.location.origin + window.location.pathname);
+  }
+  function showWechatShare() {
+    var link = currentShareLink();
+    $('wechatShareLink').textContent = link;
+    $('wechatShareTip').textContent = inWeChat ? t('wechatShareTipIn') : t('wechatShareTipOut');
+    var box = $('shareQr');
+    box.innerHTML = '';
+    if (typeof qrcode !== 'undefined') {
+      var qr = qrcode(0, 'M');
+      qr.addData(link);
+      qr.make();
+      box.innerHTML = qr.createImgTag(4, 8);
+    }
+    $('wechatSharePanel').style.display = '';
+  }
+
     // Code screen.
     $('copyCodeBtn').addEventListener('click', function () { copyText($('codeBig').textContent, this); });
     $('copyLinkBtn').addEventListener('click', function () {
       copyText($('shareLink').textContent, this);
+    });
+    // Share to WeChat. A web page cannot push a card into WeChat
+    // directly — the card is built by WeChat from this page's Open
+    // Graph tags when the link is shared through WeChat's own menu.
+    // So the button shows a QR code of the invite link plus the exact
+    // steps, instead of pretending to send it.
+    $('shareWechatBtn').addEventListener('click', function () { showWechatShare(); });
+    $('wechatCloseBtn').addEventListener('click', function () {
+      $('wechatSharePanel').style.display = 'none';
+    });
+    $('wechatCopyBtn').addEventListener('click', function () {
+      copyText(currentShareLink(), this);
     });
     $('playMineBtn').addEventListener('click', function () {
       A.Audio.sfx('click');

@@ -4,6 +4,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>星语飞船 · Starship Message</title>
+<meta name="description" content="星语飞船：躲开陨石，飞向目标星球，读出那封写给你的信。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="星语飞船">
+<meta property="og:title" content="星语飞船 — 有一封写给你的信在等你">
+<meta property="og:description" content="躲开陨石，飞向目标星球，读出那封写给你的信。">
+<meta property="og:url" content="https://unclezyx.github.io/starship-message/">
+<meta property="og:image" content="https://unclezyx.github.io/starship-message/share-cover.jpg">
+<meta property="og:image:width" content="600">
+<meta property="og:image:height" content="600">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="星语飞船 — 有一封写给你的信在等你">
+<meta name="twitter:description" content="躲开陨石，飞向目标星球，读出那封写给你的信。">
+<meta name="twitter:image" content="https://unclezyx.github.io/starship-message/share-cover.jpg">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; min-height: 100%; }
@@ -34,6 +47,13 @@
   .sens-row { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 14px 4px 0; color: #cfc6f5; font-size: 13px; }
   .sens-row input[type="range"] { flex: 1; max-width: 200px; accent-color: #ffd76a; }
   .sens-row span { min-width: 26px; text-align: left; font-weight: 700; color: #ffe9ad; }
+  .btn.wechat { background: #07C160; border-color: #07C160; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .overlay-card { max-width: 340px; width: 100%; text-align: center; }
+  .overlay-card h3 { margin: 4px 0 8px; font-size: 17px; }
+  .qr { display: flex; justify-content: center; margin: 12px 0; }
+  .qr img { width: 180px; height: 180px; background: #fff; padding: 8px; border-radius: 8px; }
+  .overlay-card .share-link { display: block; margin: 8px 0 12px; }
   .error { color: #ff9d9d; font-size: 14px; min-height: 20px; text-align: center; margin: 6px 0; }
 
   .ship-hero { text-align: center; font-size: 84px; line-height: 1; margin: 8px 0 2px; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.4)); }
@@ -213,6 +233,7 @@
       <a class="share-link" id="shareLink" href="#"></a>
       <button id="copyCodeBtn" class="btn small" type="button" data-i18n="copyCode">复制邀请码</button>
       <button id="copyLinkBtn" class="btn small secondary" type="button" data-i18n="copyLink">复制链接</button>
+      <button id="shareWechatBtn" class="btn small wechat" type="button" data-i18n="shareWechat">分享到微信</button>
       <button id="playMineBtn" class="btn small" type="button" data-i18n="playMine">试玩我的游戏</button>
       <button class="btn small secondary" type="button" data-back data-i18n="backHome">返回首页</button>
     </div>
@@ -292,8 +313,21 @@
   </section>
 </div>
 
+  <!-- WeChat share panel -->
+  <div id="wechatSharePanel" class="overlay" style="display:none">
+    <div class="card overlay-card">
+      <h3 data-i18n="wechatShareTitle">分享到微信</h3>
+      <div id="shareQr" class="qr"></div>
+      <p class="hint" id="wechatShareTip"></p>
+      <p class="share-link" id="wechatShareLink"></p>
+      <button id="wechatCopyBtn" class="btn small" type="button" data-i18n="copyLink">复制链接</button>
+      <button id="wechatCloseBtn" class="btn small secondary" type="button" data-i18n="close">关闭</button>
+    </div>
+  </div>
+
 <script src="adapters.js"></script>
 <script src="game.js"></script>
+<script src="qrcode.min.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>
