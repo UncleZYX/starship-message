@@ -5,9 +5,14 @@ Standard library only. Serves the static files in this directory and a
 small JSON API backed by games.json next to this file.
 
 API:
-  POST /api/create   JSON {message, difficulty, unlockAt} -> {"code": "ABC123"}
-  GET  /api/game?code=XXXX -> {"message": ..., "difficulty": ..., "unlockAt": ...}
+  POST /api/create   JSON {message, difficulty, unlockAt, recipient, author,
+                          rocketType, backgroundType, planetType, assistMode,
+                          easyAfter, musicStyle} -> {"code": "ABC123"}
+  GET  /api/game?code=XXXX -> {"message": ..., "difficulty": ..., "unlockAt": ...,
+                               "clears": 0, ...}
                               or 404 {"error": "not_found"}
+  POST /api/clear    JSON {code} -> {"clears": 1} (counts one win for the code;
+                              unknown code -> 404 {"error": "not_found"})
 
 Run:
   python3 server.py            (defaults to port 8000)
@@ -29,6 +34,10 @@ GAMES_FILE = os.path.join(HERE, "games.json")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 6
 DIFFICULTIES = ("easy", "medium", "hard", "challenge")
+ROCKET_TYPES = ("classic", "cartoon", "future")
+BACKGROUND_TYPES = ("nebula", "aurora", "cloud")
+PLANET_TYPES = ("earth", "pink", "crystal")
+MUSIC_STYLES = ("lively", "romantic", "epic")
 
 
 def load_games():
@@ -47,11 +56,20 @@ def save_games(games):
     os.replace(tmp, GAMES_FILE)
 
 
+MAX_CODE_ATTEMPTS = 20  # give up (500) instead of ever overwriting a game
+
+
+class CodeExhaustedError(Exception):
+    """Raised when no unique invite code could be generated."""
+
+
 def make_code(games):
-    while True:
+    """Generate a 6-char code not present in games (max 20 tries)."""
+    for _ in range(MAX_CODE_ATTEMPTS):
         code = "".join(random.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
         if code not in games:
             return code
+    raise CodeExhaustedError("could not generate a unique invite code")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -72,6 +90,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/api/clear":
+            self._handle_clear()
+            return
         if parsed.path != "/api/create":
             self._send_json(404, {"error": "not_found"})
             return
@@ -89,6 +110,32 @@ class Handler(SimpleHTTPRequestHandler):
         message = data.get("message")
         difficulty = data.get("difficulty", "medium")
         unlock_at = data.get("unlockAt") or ""
+        # Optional letter parts (v3 three-part letter); empty when omitted.
+        recipient = data.get("recipient") or ""
+        author = data.get("author") or ""
+        if not isinstance(recipient, str):
+            recipient = ""
+        if not isinstance(author, str):
+            author = ""
+        # Optional custom look (v4); unknown values fall back to defaults.
+        rocket_type = data.get("rocketType") or "classic"
+        if rocket_type not in ROCKET_TYPES:
+            rocket_type = "classic"
+        background_type = data.get("backgroundType") or "nebula"
+        if background_type not in BACKGROUND_TYPES:
+            background_type = "nebula"
+        planet_type = data.get("planetType") or "earth"
+        if planet_type not in PLANET_TYPES:
+            planet_type = "earth"
+        assist_mode = data.get("assistMode") is True
+        # Optional "becomes easy after" time (v4); empty = disabled.
+        easy_after = data.get("easyAfter") or ""
+        if not isinstance(easy_after, str):
+            easy_after = ""
+        # Optional music style (v4); unknown -> lively.
+        music_style = data.get("musicStyle") or "lively"
+        if music_style not in MUSIC_STYLES:
+            music_style = "lively"
 
         if not isinstance(message, str) or not message.strip():
             self._send_json(400, {"error": "message_required"})
@@ -99,14 +146,59 @@ class Handler(SimpleHTTPRequestHandler):
             unlock_at = ""
 
         games = load_games()
-        code = make_code(games)
+        try:
+            code = make_code(games)
+        except CodeExhaustedError:
+            self._send_json(500, {"error": "code_exhausted"})
+            return
+        # Never overwrite: re-read right before writing, in case another
+        # request claimed this code in the meantime.
+        latest = load_games()
+        if code in latest:
+            games = latest
+            try:
+                code = make_code(games)
+            except CodeExhaustedError:
+                self._send_json(500, {"error": "code_exhausted"})
+                return
         games[code] = {
             "message": message.strip(),
+            "recipient": recipient.strip(),
+            "author": author.strip(),
             "difficulty": difficulty,
             "unlockAt": unlock_at,
+            "rocketType": rocket_type,
+            "backgroundType": background_type,
+            "planetType": planet_type,
+            "assistMode": assist_mode,
+            "easyAfter": easy_after.strip(),
+            "musicStyle": music_style,
+            "clears": 0,
         }
         save_games(games)
         self._send_json(200, {"code": code})
+
+    def _handle_clear(self):
+        """POST /api/clear {code} — count one win for a real invite code."""
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        raw = self.rfile.read(length) if length > 0 else b""
+        try:
+            data = json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"error": "bad_json"})
+            return
+        code = (data.get("code") or "").strip().upper()
+        games = load_games()
+        game = games.get(code)
+        if not game:
+            self._send_json(404, {"error": "not_found"})
+            return
+        game["clears"] = int(game.get("clears") or 0) + 1
+        save_games(games)
+        self._send_json(200, {"clears": game["clears"]})
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -118,7 +210,10 @@ class Handler(SimpleHTTPRequestHandler):
             if not game:
                 self._send_json(404, {"error": "not_found"})
                 return
-            self._send_json(200, game)
+            # Old games predate the clear counter: report 0, don't rewrite.
+            resp = dict(game)
+            resp.setdefault("clears", 0)
+            self._send_json(200, resp)
             return
         # Everything else: static files from this directory.
         if parsed.path == "/":

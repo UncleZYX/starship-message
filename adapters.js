@@ -57,6 +57,30 @@
   // Gentle letter arpeggio (C major, soft sine): one note per step, 8 steps/bar.
   var LETTER_NOTES = [12, 16, 19, 24, 19, 16, 12, 7, 9, 12, 16, 21, 16, 12, 9, 7];
 
+  // Play-mode music styles (v4): lively = the original chiptune;
+  // romantic = soft slow sine arpeggio; epic = heavy bass + driving
+  // beat. The letter screen always uses the gentle LETTER_NOTES.
+  var PLAY_STYLES = {
+    lively:   { stepDur: 0.107, label: 'lively' },
+    romantic: { stepDur: 0.22,  label: 'romantic' },
+    epic:     { stepDur: 0.13,  label: 'epic' }
+  };
+  // Romantic lead: slow C-major arpeggio, soft sine, one note per step.
+  var ROMANTIC_LEAD = [
+    12, null, 16, null, 19, null, 24, 19,
+    16, null, 12, null, 16, 19, 21, null,
+    12, null, 16, null, 19, null, 24, 19,
+    16, 12, 9, 7, 12, null, null, null
+  ];
+  // Epic: driving minor-key lead + heavy bass roots per bar.
+  var EPIC_LEAD = [
+    0, null, 0, null, 7, null, 0, null,
+    12, null, 10, 7, 0, null, -5, null,
+    0, null, 0, null, 7, null, 3, null,
+    5, 3, 0, null, -5, null, 0, null
+  ];
+  var EPIC_BASS = [-24, -24, -19, -26]; // A2 A2 E2 G2, one root per bar
+
   function AudioEngine() {
     this.ctx = null;
     this.master = null;
@@ -105,14 +129,31 @@
     if (this.mode === 'play') {
       var bar = Math.floor(step / 16) % 4;
       var inBar = step % 16;
-      // Bass: root on beats (steps 0, 4, 8, 12), soft triangle.
-      if (inBar % 4 === 0) {
-        this._tone(noteFreq(CHIP_BASS[bar]), when, 0.22, 'triangle', 0.22);
-      }
-      // Lead: square riff.
-      var n = CHIP_LEAD[step % CHIP_LEAD.length];
-      if (n !== null && n !== undefined) {
-        this._tone(noteFreq(n), when, 0.14, 'square', 0.10);
+      if (this.style === 'romantic') {
+        // Soft slow arpeggio (sine) + a very soft low pad each bar.
+        var rn = ROMANTIC_LEAD[step % ROMANTIC_LEAD.length];
+        if (rn !== null && rn !== undefined) {
+          this._tone(noteFreq(rn), when, 0.5, 'sine', 0.12);
+        }
+        if (step % 16 === 0) this._tone(noteFreq(-12), when, 1.8, 'sine', 0.05);
+      } else if (this.style === 'epic') {
+        // Heavy bass on every 8th + driving minor-key lead.
+        if (inBar % 2 === 0) {
+          this._tone(noteFreq(EPIC_BASS[bar]), when, 0.2, 'sawtooth', 0.28);
+        }
+        var en = EPIC_LEAD[step % EPIC_LEAD.length];
+        if (en !== null && en !== undefined) {
+          this._tone(noteFreq(en), when, 0.16, 'square', 0.11);
+        }
+      } else {
+        // Lively: the original chiptune (square lead + triangle bass).
+        if (inBar % 4 === 0) {
+          this._tone(noteFreq(CHIP_BASS[bar]), when, 0.22, 'triangle', 0.22);
+        }
+        var n = CHIP_LEAD[step % CHIP_LEAD.length];
+        if (n !== null && n !== undefined) {
+          this._tone(noteFreq(n), when, 0.14, 'square', 0.10);
+        }
       }
     } else if (this.mode === 'letter') {
       var note = LETTER_NOTES[step % LETTER_NOTES.length];
@@ -133,17 +174,30 @@
     }
   };
 
-  AudioEngine.prototype.startMusic = function (mode) {
+  AudioEngine.prototype.startMusic = function (mode, style) {
     if (!this._ensure()) return;
     this.resume();
     this.mode = mode;
-    this._stepDur = mode === 'play' ? 0.107 : 0.45;
+    // Play-mode style (v4): lively / romantic / epic; unknown -> lively.
+    // The letter mode always uses the same gentle arpeggio.
+    this.style = mode === 'play' && PLAY_STYLES[style] ? style : 'lively';
+    this._stepDur = mode === 'play' ? PLAY_STYLES[this.style].stepDur : 0.45;
     this._step = 0;
     this._nextTime = this.ctx.currentTime + 0.06;
     if (!this._timer) {
       var self = this;
       this._timer = setInterval(function () { self._tick(); }, 40);
     }
+  };
+
+  // Test hook: the playback parameters for a style (tempo + lead notes).
+  AudioEngine.prototype.getStyleParams = function (style) {
+    var name = style && PLAY_STYLES[style] ? style : 'lively';
+    return {
+      style: name,
+      stepDur: PLAY_STYLES[name].stepDur,
+      leadNotes: name === 'romantic' ? ROMANTIC_LEAD : name === 'epic' ? EPIC_LEAD : CHIP_LEAD
+    };
   };
 
   AudioEngine.prototype.stopMusic = function () {
@@ -206,6 +260,18 @@
           if (!res.ok) throw new Error('network_error');
           return res.json();
         });
+    },
+    // Report one win for a real invite code (v4 clear count).
+    // Resolves to {clears} — the latest count for that code.
+    postClear: function (code) {
+      return global.fetch('/api/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code })
+      }).then(function (res) {
+        if (!res.ok) throw new Error('clear_failed');
+        return res.json();
+      });
     }
   };
 

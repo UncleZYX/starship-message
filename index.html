@@ -66,6 +66,21 @@
     background: rgba(0,0,0,0.3); border: 2px dashed #ffd678; border-radius: 16px;
     padding: 14px 6px; margin: 10px 0; color: #ffe9ad;
   }
+  .opt-row { display: flex; gap: 8px; margin: 4px 0 8px; }
+  .opt-btn {
+    flex: 1; padding: 10px 4px; font-size: 14px; font-weight: 600; color: #fff;
+    background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 12px; cursor: pointer;
+  }
+  .opt-btn.selected {
+    background: linear-gradient(180deg, #ffd678, #ffb347); color: #3a1c00;
+    border-color: #ffd678;
+  }
+  .check-row {
+    display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600;
+    margin: 14px 0 6px; cursor: pointer;
+  }
+  .check-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: #ffb347; }
   .share-link {
     display: block; word-break: break-all; text-align: center; color: #9fd8ff;
     font-size: 13px; margin: 8px 0 4px; text-decoration: none;
@@ -111,6 +126,7 @@
     border-radius: 4px; pointer-events: none;
   }
   .letter-title { text-align: center; font-weight: 700; font-size: 15px; color: #a06e28; margin-bottom: 12px; }
+  .letter-to { color: #8a6a3b; font-size: 15px; margin-bottom: 10px; }
   .letter-sign { text-align: right; color: #8a6a3b; font-size: 15px; margin-top: 14px; }
   .big-emoji { text-align: center; font-size: 64px; margin: 6px 0; }
   .center { text-align: center; }
@@ -139,8 +155,12 @@
   <section id="screen-create" class="screen">
     <h2 data-i18n="createTitle">创建你的星语飞船</h2>
     <form id="createForm" class="card">
+      <label for="recipientInput" data-i18n="recipient">收件人（可选）</label>
+      <input id="recipientInput" type="text" data-i18n-ph="recipientPh" placeholder="写给谁……" maxlength="100" autocomplete="off">
       <label for="msgInput" data-i18n="yourMessage">想说的话（通关后对方会看到）</label>
       <textarea id="msgInput" data-i18n-ph="messagePh" placeholder="在这里写下你想说的话……" maxlength="2000"></textarea>
+      <label for="authorInput" data-i18n="author">作者（可选）</label>
+      <input id="authorInput" type="text" data-i18n-ph="authorPh" placeholder="落款写谁……" maxlength="100" autocomplete="off">
       <label for="diffSelect" data-i18n="difficulty">通关难度</label>
       <select id="diffSelect">
         <option value="easy" data-i18n="easy">简单</option>
@@ -148,8 +168,38 @@
         <option value="hard" data-i18n="hard">困难</option>
         <option value="challenge" data-i18n="challenge">挑战</option>
       </select>
+      <label for="musicSelect" data-i18n="musicStyle">音乐风格</label>
+      <select id="musicSelect">
+        <option value="lively" selected data-i18n="musicLively">轻快</option>
+        <option value="romantic" data-i18n="musicRomantic">浪漫</option>
+        <option value="epic" data-i18n="musicEpic">史诗</option>
+      </select>
       <label for="unlockInput" data-i18n="unlockAt">解锁时间（可选，留空=马上可玩）</label>
       <input id="unlockInput" type="datetime-local">
+      <label for="easyAfterInput" data-i18n="easyAfterLabel">变简单时间（可选，到了自动变简单）</label>
+      <input id="easyAfterInput" type="datetime-local">
+      <button class="btn secondary small" type="button" id="customToggle" data-i18n="customize">自定义外观</button>
+      <div id="customPanel" style="display:none">
+        <label data-i18n="rocketLabel">火箭类型</label>
+        <div class="opt-row">
+          <button type="button" class="opt-btn selected" data-group="rocket" data-value="classic" data-i18n="rocketClassic">经典火箭</button>
+          <button type="button" class="opt-btn" data-group="rocket" data-value="cartoon" data-i18n="rocketCartoon">卡通飞船</button>
+          <button type="button" class="opt-btn" data-group="rocket" data-value="future" data-i18n="rocketFuture">未来星舰</button>
+        </div>
+        <label data-i18n="bgLabel">背景类型</label>
+        <div class="opt-row">
+          <button type="button" class="opt-btn selected" data-group="background" data-value="nebula" data-i18n="bgNebula">深空星云</button>
+          <button type="button" class="opt-btn" data-group="background" data-value="aurora" data-i18n="bgAurora">极光夜空</button>
+          <button type="button" class="opt-btn" data-group="background" data-value="cloud" data-i18n="bgCloud">梦幻彩云</button>
+        </div>
+        <label data-i18n="planetLabel">星球类型</label>
+        <div class="opt-row">
+          <button type="button" class="opt-btn selected" data-group="planet" data-value="earth" data-i18n="planetEarth">蓝色地球</button>
+          <button type="button" class="opt-btn" data-group="planet" data-value="pink" data-i18n="planetPink">粉色梦幻</button>
+          <button type="button" class="opt-btn" data-group="planet" data-value="crystal" data-i18n="planetCrystal">冰蓝水晶</button>
+        </div>
+      </div>
+      <label class="check-row"><input id="assistCheck" type="checkbox"> <span data-i18n="assistLabel">辅助模式：小导弹绕飞船护航</span></label>
       <div class="error" id="createError"></div>
       <button class="btn" type="submit" data-i18n="createBtn">生成邀请码</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
@@ -176,7 +226,10 @@
     <form id="enterForm" class="card">
       <label for="codeInput" data-i18n="codeLabel">邀请码</label>
       <input id="codeInput" type="text" data-i18n-ph="codePh" placeholder="例如：K7M2Q9" maxlength="12" autocomplete="off" autocapitalize="characters">
-      <p class="hint" data-i18n="codeLengthHint">邀请码为 6 位字符。没有邀请码？输入 000000 可直接选难度试玩。</p>
+      <p class="hint" data-i18n="codeLengthHint">邀请码为 6 位字符。没有邀请码？输入 0000 可直接选难度试玩。</p>
+      <p class="hint" id="clearCountHint" style="display:none"></p>
+      <p class="hint" id="letterHookHint" style="display:none"></p>
+      <p class="hint" id="easyAfterHint" style="display:none"></p>
       <div class="error" id="enterError"></div>
       <button class="btn" type="submit" data-i18n="startBtn">开始游戏</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
@@ -246,8 +299,9 @@
     <p class="center hint"><span data-i18n="yourScore">你的分数</span>：<b id="finalScore">0</b></p>
     <div class="letter">
       <div class="letter-title" data-i18n="letterFrom">来自创建者的一封信</div>
+      <div class="letter-to" id="letterTo" style="display:none"></div>
       <div id="letterText"></div>
-      <div class="letter-sign" id="letterSign" data-i18n="fromCreator">—— 来自创建者</div>
+      <div class="letter-sign" id="letterSign" style="display:none"></div>
     </div>
     <button id="againBtn" class="btn" type="button" data-i18n="playAgain">再玩一次</button>
     <button id="letterCreateBtn" class="btn" type="button" data-i18n="createYourOwn" style="display:none">创建我的游戏</button>

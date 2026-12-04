@@ -25,9 +25,34 @@
       createTitle: '创建你的星语飞船',
       yourMessage: '想说的话（通关后对方会看到）',
       messagePh: '在这里写下你想说的话……',
+      recipient: '收件人（可选）',
+      recipientPh: '写给谁……',
+      author: '作者（可选）',
+      authorPh: '落款写谁……',
+      toPrefix: '致 ',
+      signPrefix: '—— ',
+      trialRecipient: '勇敢的旅人',
+      trialAuthor: '星语飞船',
       difficulty: '通关难度',
       easy: '简单', medium: '中等', hard: '困难', challenge: '挑战',
+      musicStyle: '音乐风格',
+      musicLively: '轻快', musicRomantic: '浪漫', musicEpic: '史诗',
       unlockAt: '解锁时间（可选，留空=马上可玩）',
+      easyAfterLabel: '变简单时间（可选，到了自动变简单）',
+      easyAfterFutureSuffix: '后自动变为简单模式',
+      easyAfterPassed: '已变为简单模式',
+      customize: '自定义外观',
+      rocketLabel: '火箭类型',
+      rocketClassic: '经典火箭', rocketCartoon: '卡通飞船', rocketFuture: '未来星舰',
+      bgLabel: '背景类型',
+      bgNebula: '深空星云', bgAurora: '极光夜空', bgCloud: '梦幻彩云',
+      planetLabel: '星球类型',
+      planetEarth: '蓝色地球', planetPink: '粉色梦幻', planetCrystal: '冰蓝水晶',
+      assistLabel: '辅助模式：小导弹绕飞船护航',
+      clearCountPrefix: '当前通关次数：',
+      clearCountSuffix: '',
+      letterHookWith: '有一封写给 {name} 的信在等你，飞到那颗星球才能读到',
+      letterHookNoName: '有一封信在等你，飞到那颗星球才能读到',
       createBtn: '生成邀请码',
       messageRequired: '请先写下想说的话。',
       createFailed: '创建失败，请稍后再试。',
@@ -40,7 +65,7 @@
       backHome: '返回首页',
       enterTitle: '输入邀请码',
       codePh: '例如：K7M2Q9',
-      codeLengthHint: '邀请码为 6 位字符。没有邀请码？输入 000000 可直接选难度试玩。',
+      codeLengthHint: '邀请码为 6 位字符。没有邀请码？输入 0000 可直接选难度试玩。',
       trialTitle: '选择难度试玩',
       trialHint: '试玩模式：通关后没有信件，想写信就创建一个自己的游戏吧。',
       trialLetter: '恭喜你抵达了目标星球！\n\n这只是一次试玩，没有信件等着你。\n\n但你可以建一颗星、发给你想给的人：写下一段话，生成一个邀请码，对方通关后就能读到你的信。',
@@ -60,7 +85,6 @@
       retry: '再飞一次',
       winTitle: '你抵达了目标星球！',
       letterFrom: '来自创建者的一封信',
-      fromCreator: '—— 来自创建者',
       playAgain: '再玩一次',
       musicOn: '音乐：开',
       musicOff: '音乐：关',
@@ -77,9 +101,34 @@
       createTitle: 'Create your Starship Message',
       yourMessage: 'Your message (shown when they win)',
       messagePh: 'Write what you want to say…',
+      recipient: 'To (optional)',
+      recipientPh: 'Who is this for…',
+      author: 'From (optional)',
+      authorPh: 'Sign off as…',
+      toPrefix: 'To: ',
+      signPrefix: '— ',
+      trialRecipient: 'Brave Traveler',
+      trialAuthor: 'Starship Message',
       difficulty: 'Difficulty',
       easy: 'Easy', medium: 'Medium', hard: 'Hard', challenge: 'Challenge',
+      musicStyle: 'Music style',
+      musicLively: 'Upbeat', musicRomantic: 'Romantic', musicEpic: 'Epic',
       unlockAt: 'Unlock time (optional — leave empty to play now)',
+      easyAfterLabel: 'Become Easy at (optional — switches to Easy after this time)',
+      easyAfterFuturePrefix: 'Becomes Easy mode automatically after ',
+      easyAfterPassed: 'Now in Easy mode',
+      customize: 'Customise Look',
+      rocketLabel: 'Rocket',
+      rocketClassic: 'Classic Rocket', rocketCartoon: 'Cartoon Ship', rocketFuture: 'Future Starship',
+      bgLabel: 'Background',
+      bgNebula: 'Deep Nebula', bgAurora: 'Aurora Night', bgCloud: 'Dreamy Clouds',
+      planetLabel: 'Planet',
+      planetEarth: 'Blue Earth', planetPink: 'Pink Dream', planetCrystal: 'Ice Crystal',
+      assistLabel: 'Assist mode: a mini-missile orbits and guards your ship',
+      clearCountPrefix: 'Cleared ',
+      clearCountSuffix: ' times',
+      letterHookWith: 'A letter for {name} is waiting — fly to that planet to read it',
+      letterHookNoName: 'A letter is waiting for you — fly to that planet to read it',
       createBtn: 'Generate Invite Code',
       messageRequired: 'Please write your message first.',
       createFailed: 'Could not create the game. Please try again.',
@@ -92,7 +141,7 @@
       backHome: 'Back to Home',
       enterTitle: 'Enter Invite Code',
       codePh: 'e.g. K7M2Q9',
-      codeLengthHint: 'Codes are 6 characters. No code? Enter 000000 to pick a difficulty and try it out.',
+      codeLengthHint: 'Codes are 6 characters. No code? Enter 0000 to pick a difficulty and try it out.',
       trialTitle: 'Pick a Difficulty to Try',
       trialHint: 'Trial mode: no letter at the end — create your own game to write one.',
       trialLetter: 'You made it to the target planet!\n\nThis was just a trial run — no letter was waiting for you.\n\nBut you can build a star of your own and send it to someone: write a message, get an invite code, and they will read your letter when they win.',
@@ -112,7 +161,6 @@
       retry: 'Fly Again',
       winTitle: 'You reached the target planet!',
       letterFrom: 'A letter from the creator',
-      fromCreator: '— From the creator',
       playAgain: 'Play Again',
       musicOn: 'Music: On',
       musicOff: 'Music: Off',
@@ -184,6 +232,66 @@
   var keys = {};
   var dragging = false;
   var countdownTimer = null;
+  var pendingConfig = null; // config loaded by code, waiting for the player to tap 开始游戏
+  var custom = { rocket: 'classic', background: 'nebula', planet: 'earth' };
+  var assistMode = false;
+
+  // "Becomes easy after" (v4): if the easyAfter time has passed, the
+  // game plays on easy no matter what difficulty was picked at create.
+  // Judged once, when the game starts.
+  function effectiveDifficulty(cfg) {
+    if (cfg.easyAfter) {
+      var ms = Date.parse(cfg.easyAfter);
+      if (!isNaN(ms) && ms <= Date.now()) return 'easy';
+    }
+    return cfg.difficulty || 'medium';
+  }
+
+  function fmtEasyDate(ms) {
+    var d = new Date(ms);
+    if (lang === 'zh') return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  // Enter-page info (v4), shown after a code loads its config: how many
+  // times this code has been cleared, the letter hook, and the easyAfter
+  // hint if one is set.
+  function showEnterInfo(cfg) {
+    var cc = $('clearCountHint');
+    cc.textContent = t('clearCountPrefix') + (cfg.clears || 0) + t('clearCountSuffix');
+    cc.style.display = '';
+    var hook = $('letterHookHint');
+    hook.textContent = cfg.recipient
+      ? t('letterHookWith').replace('{name}', cfg.recipient)
+      : t('letterHookNoName');
+    hook.style.display = '';
+    var ea = $('easyAfterHint');
+    if (cfg.easyAfter) {
+      var ms = Date.parse(cfg.easyAfter);
+      if (!isNaN(ms)) {
+        ea.textContent = ms <= Date.now()
+          ? t('easyAfterPassed')
+          : (lang === 'zh' ? fmtEasyDate(ms) + t('easyAfterFutureSuffix') : t('easyAfterFuturePrefix') + fmtEasyDate(ms));
+        ea.style.display = '';
+      } else {
+        ea.textContent = '';
+        ea.style.display = 'none';
+      }
+    } else {
+      ea.textContent = '';
+      ea.style.display = 'none';
+    }
+  }
+
+  function hideEnterInfo() {
+    var ids = ['clearCountHint', 'letterHookHint', 'easyAfterHint'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+    pendingConfig = null;
+  }
 
   function sizeCanvas() {
     var dpr = window.devicePixelRatio || 1;
@@ -197,6 +305,29 @@
     $('scoreVal').textContent = String(h.score);
     $('progressFill').style.width = Math.min(100, h.progress) + '%';
     $('progressPct').textContent = Math.floor(Math.min(100, h.progress)) + '%';
+  }
+
+  // Three-part letter: "To: <recipient>" on top, the message in the
+  // middle, "— <author>" at the bottom. Empty recipient/author lines
+  // are omitted entirely (no blank line, no default text).
+  function renderLetter(recipient, message, author) {
+    var toEl = $('letterTo');
+    if (recipient) {
+      toEl.textContent = t('toPrefix') + recipient;
+      toEl.style.display = '';
+    } else {
+      toEl.textContent = '';
+      toEl.style.display = 'none';
+    }
+    $('letterText').textContent = message;
+    var signEl = $('letterSign');
+    if (author) {
+      signEl.textContent = t('signPrefix') + author;
+      signEl.style.display = '';
+    } else {
+      signEl.textContent = '';
+      signEl.style.display = 'none';
+    }
   }
 
   function loop(ts) {
@@ -222,8 +353,12 @@
     game = window.StarshipGame.createGame({
       width: LOGICAL_W,
       height: LOGICAL_H,
-      difficulty: currentConfig.difficulty,
+      difficulty: effectiveDifficulty(currentConfig),
       lang: lang,
+      rocketType: currentConfig.rocketType || 'classic',
+      backgroundType: currentConfig.backgroundType || 'nebula',
+      planetType: currentConfig.planetType || 'earth',
+      assistMode: currentConfig.assistMode === true,
       callbacks: {
         onHud: updateHud,
         onHit: function () { A.Audio.sfx('hit'); },
@@ -232,17 +367,20 @@
           cancelAnimationFrame(rafId);
           A.Audio.sfx('win');
           A.Audio.startMusic('letter');
+          // Count one win for a real invite code (trial never counts,
+          // and one win adds exactly one — onWin fires once per game).
+          if (currentConfig && !currentConfig.trial && currentConfig.code) {
+            A.Net.postClear(currentConfig.code).catch(function () { /* ignore */ });
+          }
           $('finalScore').textContent = String(r.score);
           if (currentConfig.trial) {
             // Trial win: open a letter that guides the player to create
             // their own game instead of a plain congratulations screen.
-            $('letterText').textContent = t('trialLetter');
-            $('letterSign').style.display = 'none';
+            renderLetter(t('trialRecipient'), t('trialLetter'), t('trialAuthor'));
             $('letterCreateBtn').style.display = '';
             showScreen('screen-letter');
           } else {
-            $('letterText').textContent = currentConfig.message;
-            $('letterSign').style.display = '';
+            renderLetter(currentConfig.recipient || '', currentConfig.message, currentConfig.author || '');
             $('letterCreateBtn').style.display = 'none';
             showScreen('screen-letter');
           }
@@ -257,7 +395,7 @@
     });
     game.start();
     A.Audio.resume();
-    A.Audio.startMusic('play');
+    A.Audio.startMusic('play', currentConfig.musicStyle || 'lively');
     lastTs = 0;
     rafId = requestAnimationFrame(loop);
   }
@@ -320,17 +458,22 @@
   function loadByCode(code, errEl) {
     code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!code) return;
-    if (code === '000000') {
+    if (code === '0000') {
       // Trial mode: no invite needed, pick a difficulty and play.
       errEl.textContent = '';
+      hideEnterInfo();
       showScreen('screen-trial');
       return;
     }
     errEl.textContent = '';
     A.Net.getGame(code).then(function (cfg) {
       cfg.code = code;
-      enterGame(cfg);
+      // Show the enter-page info (clear count, letter hook, easyAfter
+      // hint) and wait for the player to tap 开始游戏 to set off.
+      pendingConfig = cfg;
+      showEnterInfo(cfg);
     }).catch(function (e) {
+      pendingConfig = null;
       errEl.textContent = e.message === 'not_found' ? t('codeNotFound') : t('loadFailed');
     });
   }
@@ -364,32 +507,65 @@
     $('goCreateBtn').addEventListener('click', function () {
       A.Audio.sfx('click');
       $('createError').textContent = '';
+      hideEnterInfo();
       showScreen('screen-create');
     });
     $('goEnterBtn').addEventListener('click', function () {
       A.Audio.sfx('click');
       $('enterError').textContent = '';
       $('codeInput').value = '';
+      hideEnterInfo();
       showScreen('screen-enter');
     });
 
     // Create form.
+    $('customToggle').addEventListener('click', function () {
+      var panel = $('customPanel');
+      panel.style.display = panel.style.display === 'none' ? '' : 'none';
+      A.Audio.sfx('click');
+    });
+    var optBtns = document.querySelectorAll('.opt-btn');
+    for (var oi = 0; oi < optBtns.length; oi++) {
+      optBtns[oi].addEventListener('click', function () {
+        var group = this.getAttribute('data-group');
+        var value = this.getAttribute('data-value');
+        custom[group] = value;
+        var sibs = document.querySelectorAll('.opt-btn[data-group="' + group + '"]');
+        for (var si = 0; si < sibs.length; si++) {
+          sibs[si].classList.toggle('selected', sibs[si] === this);
+        }
+        A.Audio.sfx('click');
+      });
+    }
+    $('assistCheck').addEventListener('change', function () {
+      assistMode = !!this.checked;
+    });
     $('createForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
       var message = $('msgInput').value.trim();
+      var recipient = $('recipientInput').value.trim();
+      var author = $('authorInput').value.trim();
       var errEl = $('createError');
       if (!message) { errEl.textContent = t('messageRequired'); return; }
       errEl.textContent = '';
       A.Net.createGame({
         message: message,
+        recipient: recipient,
+        author: author,
         difficulty: $('diffSelect').value,
-        unlockAt: $('unlockInput').value || ''
+        musicStyle: $('musicSelect').value,
+        unlockAt: $('unlockInput').value || '',
+        easyAfter: $('easyAfterInput').value || '',
+        rocketType: custom.rocket,
+        backgroundType: custom.background,
+        planetType: custom.planet,
+        assistMode: assistMode
       }).then(function (res) {
         var link = window.location.origin + window.location.pathname + '?code=' + res.code;
         $('codeBig').textContent = res.code;
         $('shareLink').textContent = link;
         $('shareLink').href = link;
-        currentConfig = { message: message, difficulty: $('diffSelect').value, unlockAt: $('unlockInput').value || '', code: res.code };
+        currentConfig = { message: message, recipient: recipient, author: author, difficulty: $('diffSelect').value, musicStyle: $('musicSelect').value, unlockAt: $('unlockInput').value || '', easyAfter: $('easyAfterInput').value || '', rocketType: custom.rocket, backgroundType: custom.background, planetType: custom.planet, assistMode: assistMode, code: res.code };
         showScreen('screen-code');
       }).catch(function () {
         errEl.textContent = t('createFailed');
@@ -409,7 +585,18 @@
     // Enter-code form.
     $('enterForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      loadByCode($('codeInput').value, $('enterError'));
+      var code = $('codeInput').value;
+      var clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      // Config already loaded (clear count / letter hook / easyAfter
+      // shown): same code + tap again = set off.
+      if (pendingConfig && clean === pendingConfig.code) {
+        var cfg = pendingConfig;
+        hideEnterInfo();
+        enterGame(cfg);
+        return;
+      }
+      hideEnterInfo();
+      loadByCode(code, $('enterError'));
     });
 
     // Trial mode: pick a difficulty and play right away.
@@ -417,7 +604,7 @@
     for (var ti = 0; ti < trialBtns.length; ti++) {
       trialBtns[ti].addEventListener('click', function () {
         A.Audio.sfx('click');
-        currentConfig = { message: '', difficulty: this.getAttribute('data-diff'), unlockAt: '', code: '000000', trial: true };
+        currentConfig = { message: '', difficulty: this.getAttribute('data-diff'), unlockAt: '', code: '0000', trial: true };
         startGame();
       });
     }
@@ -436,6 +623,7 @@
     for (var i = 0; i < backs.length; i++) {
       backs[i].addEventListener('click', function () {
         stopCountdown();
+        hideEnterInfo();
         if (game) { game.stop(); game = null; }
         cancelAnimationFrame(rafId);
         A.Audio.stopMusic();
@@ -497,9 +685,15 @@
     var codeParam = params.get('code');
     if (codeParam) {
       var errEl = $('enterError');
+      var cleanCode = codeParam.toUpperCase().replace(/[^A-Z0-9]/g, '');
       showScreen('screen-enter');
-      $('codeInput').value = codeParam.toUpperCase();
-      loadByCode(codeParam, errEl);
+      $('codeInput').value = cleanCode;
+      if (cleanCode === '0000') {
+        // Trial code: straight to the difficulty picker, as before.
+        loadByCode(codeParam, errEl);
+      }
+      // Any other code stays pre-filled here until the player taps
+      // 开始游戏 — the enter form submit below loads it.
     } else {
       showScreen('screen-home');
     }
