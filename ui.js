@@ -81,6 +81,7 @@
       musicOn: '音乐：开',
       musicOff: '音乐：关',
       howTo: '按住屏幕任意位置拖动虚拟摇杆，或用方向键 / WASD 移动，躲开陨石！',
+      sensLabel: '摇杆灵敏度',
       codeLabel: '邀请码'
     },
     en: {
@@ -148,12 +149,28 @@
       musicOn: 'Music: On',
       musicOff: 'Music: Off',
       howTo: 'Hold anywhere on the screen to drag the virtual joystick, or use arrow keys / WASD to move. Dodge the meteors!',
+      sensLabel: 'Joystick Sensitivity',
       codeLabel: 'Code'
     }
   };
 
   var lang = A.Storage.get('sm_lang', 'zh');
   if (!I18N[lang]) lang = 'zh';
+  // Joystick sensitivity 0-100, 50 = the v8 feel. Saved so the slider
+  // remembers where the player left it.
+  var sens = clampSens(A.Storage.get('sm_sens', 50));
+  function clampSens(v) {
+    var n = Math.round(Number(v));
+    if (isNaN(n)) return 50;
+    return Math.max(0, Math.min(100, n));
+  }
+  function applySens(v) {
+    sens = clampSens(v);
+    $('sensSlider').value = String(sens);
+    $('sensValue').textContent = String(sens);
+    A.Storage.set('sm_sens', sens);
+    if (game) game.setSensitivity(sens);
+  }
   function t(key) {
     // NOTE: a translation may legitimately be '' (e.g. zh clearCountSuffix),
     // so check key presence instead of truthiness — '' || fallback would
@@ -374,6 +391,7 @@
       }
     });
     game.start();
+    game.setSensitivity(sens);
     A.Audio.resume();
     // Music is decided by the background, not by a separate picker.
     A.Audio.startMusic('play', musicForBackground(currentConfig.backgroundType || 'nebula'));
@@ -429,6 +447,9 @@
       applyLang();
       A.Audio.sfx('click');
     });
+    // Joystick sensitivity slider (home screen, 0-100).
+    $('sensSlider').addEventListener('input', function () { applySens(this.value); });
+    applySens(sens);
     $('musicBtn').addEventListener('click', function () {
       A.Audio.setMuted(!A.Audio.isMuted());
       updateMusicBtn();
