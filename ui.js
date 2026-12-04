@@ -43,7 +43,7 @@
       codeLengthHint: '邀请码为 6 位字符。没有邀请码？输入 000000 可直接选难度试玩。',
       trialTitle: '选择难度试玩',
       trialHint: '试玩模式：通关后没有信件，想写信就创建一个自己的游戏吧。',
-      trialWinHint: '这是试玩，没有信件。想让对方读到你的话，就去创建一个自己的游戏吧。',
+      trialLetter: '恭喜你抵达了目标星球！\n\n这只是一次试玩，没有信件等着你。\n\n但你可以建一颗星、发给你想给的人：写下一段话，生成一个邀请码，对方通关后就能读到你的信。',
       createYourOwn: '创建我的游戏',
       startBtn: '开始游戏',
       codeNotFound: '邀请码不存在，请检查后重试。',
@@ -95,7 +95,7 @@
       codeLengthHint: 'Codes are 6 characters. No code? Enter 000000 to pick a difficulty and try it out.',
       trialTitle: 'Pick a Difficulty to Try',
       trialHint: 'Trial mode: no letter at the end — create your own game to write one.',
-      trialWinHint: 'That was a trial run — no letter this time. Create your own game to send someone a letter.',
+      trialLetter: 'You made it to the target planet!\n\nThis was just a trial run — no letter was waiting for you.\n\nBut you can build a star of your own and send it to someone: write a message, get an invite code, and they will read your letter when they win.',
       createYourOwn: 'Create My Game',
       startBtn: 'Start Game',
       codeNotFound: 'Code not found. Please check and try again.',
@@ -209,7 +209,8 @@
     if (!dragging) game.setMove(mx, my);
     game.update(dt);
     game.render(ctx);
-    if (game.getState().state === 'playing') {
+    var st = game.getState().state;
+    if (st === 'playing' || st === 'landing') {
       rafId = requestAnimationFrame(loop);
     }
   }
@@ -222,19 +223,27 @@
       width: LOGICAL_W,
       height: LOGICAL_H,
       difficulty: currentConfig.difficulty,
+      lang: lang,
       callbacks: {
         onHud: updateHud,
         onHit: function () { A.Audio.sfx('hit'); },
+        onClear: function () { A.Audio.sfx('win'); },
         onWin: function (r) {
           cancelAnimationFrame(rafId);
           A.Audio.sfx('win');
           A.Audio.startMusic('letter');
+          $('finalScore').textContent = String(r.score);
           if (currentConfig.trial) {
-            $('trialScore').textContent = String(r.score);
-            showScreen('screen-trial-win');
+            // Trial win: open a letter that guides the player to create
+            // their own game instead of a plain congratulations screen.
+            $('letterText').textContent = t('trialLetter');
+            $('letterSign').style.display = 'none';
+            $('letterCreateBtn').style.display = '';
+            showScreen('screen-letter');
           } else {
-            $('finalScore').textContent = String(r.score);
             $('letterText').textContent = currentConfig.message;
+            $('letterSign').style.display = '';
+            $('letterCreateBtn').style.display = 'none';
             showScreen('screen-letter');
           }
         },
@@ -412,8 +421,8 @@
         startGame();
       });
     }
-    $('trialAgainBtn').addEventListener('click', function () { A.Audio.sfx('click'); startGame(); });
-    $('trialCreateBtn').addEventListener('click', function () {
+    // Letter screen: create-your-own-game (shown for trial wins).
+    $('letterCreateBtn').addEventListener('click', function () {
       A.Audio.sfx('click');
       if (game) { game.stop(); game = null; }
       cancelAnimationFrame(rafId);

@@ -247,23 +247,11 @@
     <div class="letter">
       <div class="letter-title" data-i18n="letterFrom">来自创建者的一封信</div>
       <div id="letterText"></div>
-      <div class="letter-sign" data-i18n="fromCreator">—— 来自创建者</div>
+      <div class="letter-sign" id="letterSign" data-i18n="fromCreator">—— 来自创建者</div>
     </div>
     <button id="againBtn" class="btn" type="button" data-i18n="playAgain">再玩一次</button>
+    <button id="letterCreateBtn" class="btn" type="button" data-i18n="createYourOwn" style="display:none">创建我的游戏</button>
     <button id="letterHomeBtn" class="btn secondary" type="button" data-i18n="backHome">返回首页</button>
-  </section>
-
-  <!-- Trial win (no letter) -->
-  <section id="screen-trial-win" class="screen">
-    <div class="big-emoji">🎉</div>
-    <h2 data-i18n="winTitle">你抵达了目标星球！</h2>
-    <div class="card center">
-      <p><span data-i18n="yourScore">你的分数</span>：<b id="trialScore">0</b></p>
-      <p class="hint" data-i18n="trialWinHint">这是试玩，没有信件。想让对方读到你的话，就去创建一个自己的游戏吧。</p>
-      <button id="trialAgainBtn" class="btn" type="button" data-i18n="playAgain">再玩一次</button>
-      <button id="trialCreateBtn" class="btn" type="button" data-i18n="createYourOwn">创建我的游戏</button>
-      <button class="btn secondary" type="button" data-back data-i18n="backHome">返回首页</button>
-    </div>
   </section>
 </div>
 
