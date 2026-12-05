@@ -1,0 +1,115 @@
+{
+  "table": "public.games",
+  "engine": "CloudBase PostgreSQL",
+  "description": "星语飞船小游戏邀请信件记录；仅由后端 CloudBase Event 云函数访问，浏览器不直连本表。",
+  "indexes": [
+    {
+      "name": "games_pkey",
+      "unique": true,
+      "fields": [
+        {
+          "field": "code",
+          "order": "asc"
+        }
+      ]
+    },
+    {
+      "name": "games_created_at_idx",
+      "unique": false,
+      "fields": [
+        {
+          "field": "created_at",
+          "order": "desc"
+        }
+      ]
+    }
+  ],
+  "fields": {
+    "code": {
+      "column": "code",
+      "type": "varchar(6)",
+      "required": true,
+      "description": "6 位邀请码；字母表排除易混淆字符 0/O/1/I。",
+      "check": "code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$'"
+    },
+    "message": {
+      "column": "message",
+      "type": "text",
+      "required": true,
+      "description": "信件正文，去空白后长度 1–2000。",
+      "check": "char_length(btrim(message)) BETWEEN 1 AND 2000"
+    },
+    "recipient": {
+      "column": "recipient",
+      "type": "text",
+      "default": "",
+      "description": "收信人昵称，去空白后最多 32 字。",
+      "check": "char_length(btrim(recipient)) BETWEEN 0 AND 32"
+    },
+    "author": {
+      "column": "author",
+      "type": "text",
+      "default": "",
+      "description": "寄信人昵称，去空白后最多 32 字。",
+      "check": "char_length(btrim(author)) BETWEEN 0 AND 32"
+    },
+    "difficulty": {
+      "column": "difficulty",
+      "type": "varchar(16)",
+      "default": "medium",
+      "enum": ["easy", "medium", "hard", "challenge"]
+    },
+    "rocketType": {
+      "column": "rocket_type",
+      "type": "varchar(16)",
+      "default": "classic",
+      "enum": ["classic", "cartoon", "future"]
+    },
+    "backgroundType": {
+      "column": "background_type",
+      "type": "varchar(16)",
+      "default": "nebula",
+      "enum": ["nebula", "aurora", "cloud"]
+    },
+    "planetType": {
+      "column": "planet_type",
+      "type": "varchar(16)",
+      "default": "earth",
+      "enum": ["earth", "pink", "crystal"]
+    },
+    "musicStyle": {
+      "column": "music_style",
+      "type": "varchar(16)",
+      "default": "lively",
+      "enum": ["lively", "romantic", "epic"]
+    },
+    "assistMode": {
+      "column": "assist_mode",
+      "type": "boolean",
+      "default": false
+    },
+    "clears": {
+      "column": "clears",
+      "type": "integer",
+      "default": 0,
+      "description": "通关次数，必须非负。",
+      "check": "clears >= 0"
+    },
+    "createdAt": {
+      "column": "created_at",
+      "type": "timestamptz",
+      "default": "now()"
+    },
+    "updatedAt": {
+      "column": "updated_at",
+      "type": "timestamptz",
+      "default": "now()"
+    }
+  },
+  "security": {
+    "rowLevelSecurity": true,
+    "browserDirectTableAccess": false,
+    "clientRolesWithTableGrant": [],
+    "serverAccess": "CloudBase functions use the server-side API Key stored only in function environment variables."
+  }
+}
