@@ -1,6 +1,6 @@
 'use strict';
 
-const tcb = require('@cloudbase/node-sdk');
+const cloudbase = require('@cloudbase/js-sdk');
 const security = require('./security');
 
 const ENV_ID = 'doubao-base01-d5gnw3pljae742898';
@@ -11,7 +11,7 @@ console.info('runtime credential presence', {
   secretIdPresent: Boolean(process.env.TENCENTCLOUD_SECRETID),
   apiKeyPresent: Boolean(process.env.CLOUDBASE_APIKEY)
 });
-const app = tcb.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
+const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
 const games = app.rdb().from('games');
 const MAX_CODE_ATTEMPTS = 20;
 

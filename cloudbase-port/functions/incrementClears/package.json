@@ -3,6 +3,6 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
-    "@cloudbase/node-sdk": "^4.2.1"
+    "@cloudbase/js-sdk": "^3.11.2"
   }
 }

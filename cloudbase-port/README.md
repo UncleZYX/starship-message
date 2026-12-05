@@ -101,5 +101,5 @@ tcb hosting deploy ./web /starship-cloudbase
 
 - 当前限流是单实例内存限流，不是多实例分布式限流。
 - 通关计数目前是读后更新；高并发下严格原子递增可后续改为数据库原子表达式。
-- `@cloudbase/node-sdk` 4.x 官方提示旧线路停止维护；当前后端已跑通，后续可评估迁移到新版 Web/Node SDK。
+- 后端 Event 云函数按官方迁移说明使用 `@cloudbase/js-sdk` v3；该 SDK 同时兼容 Node 服务端和 Web 浏览器调用。
 - 旧 Supabase 数据按要求不迁移；本目录只承载 CloudBase 新链路。
