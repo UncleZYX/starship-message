@@ -71,6 +71,7 @@
   var MAX_BIG_ALIVE = 5;     // cap on big meteors alive at once
   var MAX_PARTICLES = 300;
   var POWERUP_BONUS = 150;
+  var DISTANCE_PIXEL_BASE = 10000;
   var TIME_WEIGHT = 0.80;
   var DISTANCE_WEIGHT = 0.20;
   var BOLT_SECONDS = 5;      // lightning invincibility
@@ -565,6 +566,12 @@
 
     function stop() { state = 'idle'; }
 
+    function addShipDistance(oldX, oldY) {
+      var dx = ship.x - oldX;
+      var dy = ship.y - oldY;
+      shipDistance += Math.sqrt(dx * dx + dy * dy);
+    }
+
     function setMove(x, y) { move.x = clamp(x, -1, 1); move.y = clamp(y, -1, 1); }
     function setTarget(x, y) { target = { x: clamp(x, 20, W - 20), y: clamp(y, 40, H - 30) }; }
     function clearTarget() { target = null; }
@@ -594,8 +601,11 @@
       if (kd > JOY_R) { kx = dx / kd * JOY_R; ky = dy / kd * JOY_R; }
       joy = { ox: joyOrigin.x, oy: joyOrigin.y, kx: joyOrigin.x + kx, ky: joyOrigin.y + ky };
       var k = joySensitivity / 50;
+      var oldX = ship.x;
+      var oldY = ship.y;
       ship.x = clamp(joyAnchor.x + dx * k, 22, W - 22);
       ship.y = clamp(joyAnchor.y + dy * k, 50, H - 30);
+      addShipDistance(oldX, oldY);
       ship.tilt = clamp(dx * k * 0.004, -0.3, 0.3);
       move.x = 0; move.y = 0;
     }
@@ -660,7 +670,7 @@
 
     function computeScore() {
       var timeComponent = Math.min(elapsed / GAME_DURATION, 1) * 1000;
-      var distanceComponent = Math.min(shipDistance / (cfg.shipSpeed * GAME_DURATION), 1) * 1000;
+      var distanceComponent = Math.min(shipDistance / DISTANCE_PIXEL_BASE, 1) * 1000;
       var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
       var scoreAfterBonus = baseScore * (cfg.scoreMultiplier || 1) + bonus;
       var hitPenalty = Math.pow(0.9, hitCount);
@@ -721,7 +731,7 @@
       }
       ship.x = clamp(ship.x, 22, W - 22);
       ship.y = clamp(ship.y, 50, H - 30);
-      shipDistance += Math.sqrt(Math.pow(ship.x - prevShipX, 2) + Math.pow(ship.y - prevShipY, 2));
+      addShipDistance(prevShipX, prevShipY);
       ship.flame = 0.6 + Math.random() * 0.4;
 
       // --- spawn meteors (v3: shorter interval + a chance of a
