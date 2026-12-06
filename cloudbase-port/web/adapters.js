@@ -363,8 +363,8 @@
         return { id: result.id, score: result.score };
       });
     },
-    getBestScore: function () {
-      return callCloudFunction('getBestScore', {}).then(function (result) {
+    getBestScore: function (code) {
+      return callCloudFunction('getBestScore', { code: code || '' }).then(function (result) {
         return result.record || null;
       });
     },

@@ -15,8 +15,11 @@ exports.main = async (event, context) => {
     return security.reject('origin_not_allowed');
   }
 
-  const { data, error } = await scoreTable
-    .select('score')
+  const code = security.normalizeCode(event && event.code);
+  let query = scoreTable.select('score');
+  if (code) query = query.eq('code', code);
+
+  const { data, error } = await query
     .order('score', { ascending: false })
     .limit(1);
 
