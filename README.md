@@ -8,7 +8,7 @@
 ## 线上与本地：两个后端
 
 - **线上（GitHub Pages，https://unclezyx.github.io/starship-message/）走 Supabase 云数据库**：免费项目 `starship-message`（新加坡 ap-southeast-1），项目 URL `https://zjtdvaqgpskpexygvbkn.supabase.co`；数据在表 `public.games`，前端只调三个 RPC 函数 `create_game / get_game / increment_clears`（RLS 开启、无宽松表策略，只能走 RPC）。anon key 是按 Supabase 设计嵌在前端代码里的公开客户端密钥。邀请码生成与防重复在客户端做：调 `create_game` 返回 `code_exists` 就重新生成再调，最多 20 次。
-- **本地（localhost / 127.0.0.1 / file 协议）继续走 `server.py`**：数据存在 `server.py` 同目录的 `games.json` 里，逻辑不变。
+- **本地（localhost / 127.0.0.1 / file 协议）继续走 `server.py`**：调试数据存在脚本目录下的 `.local-data/games.json`，该目录和数据文件不会作为静态文件对外暴露；脚本默认只绑定 `127.0.0.1`。
 - 试玩模式（0000）不走任何后端。通关计数：真实邀请码通关时前端调 `increment_clears` 恰好一次，试玩不调、未知码不调；进入页面显示的通关次数从 `get_game` 返回的 `clears` 读。
 - 免费项目注意：**Supabase 免费项目 7 天无活动会暂停**，暂停后线上邀请码会读不到，需在控制台手动恢复，或加保活定时任务（待定）。
 - 后端选择逻辑在 `adapters.js` 的 Net 层：按当前域名判断（github.io → Supabase，本地 → server.py）。
@@ -66,7 +66,7 @@ PORT=9000 python3 server.py  # 换端口
 
 ### 本地：server.py REST
 
-数据存在 `server.py` 同目录的 `games.json` 里（首次创建时自动生成）。
+数据存在 `server.py` 同级的 `.local-data/games.json` 里（首次创建时自动生成）；该路径不通过静态文件接口提供访问。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -83,8 +83,8 @@ PORT=9000 python3 server.py  # 换端口
 | `game.js` | 游戏核心：循环、飞船/陨石运动、碰撞、进度、难度参数、状态机（含着陆 `landing` 阶段）。**不访问 DOM**，可直接搬进小游戏。 |
 | `ui.js` | DOM 界面层：各界面、表单、中英文切换、输入事件、HUD、信件页。只通过小接口驱动 `game.js`。 |
 | `adapters.js` | 平台适配层：存储（localStorage）、音频（WebAudio 合成音乐/音效）、网络（后端选择 + Supabase RPC 客户端 + 本地 server.py 客户端）。移植时只换这一个文件。 |
-| `server.py` | 纯 Python 标准库服务器：静态文件 + JSON API，数据存 `games.json`。 |
-| `games.json` | 邀请码游戏数据（运行时生成，不用手动建）。 |
+| `server.py` | 纯 Python 标准库本地调试服务器：静态文件 + JSON API，数据存 `.local-data/games.json`。 |
+| `.local-data/games.json` | 邀请码游戏数据（运行时生成，不用手动建；不对外暴露）。 |
 | `README.md` | 本文件。 |
 
 ## 参考的 GitHub 项目（只借鉴架构与模式，没有复制代码）

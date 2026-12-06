@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Starship Message (星语飞船) — tiny game server.
+"""Starship Message (星语飞船) — tiny local debug game server.
 
 Standard library only. Serves the static files in this directory and a
-small JSON API backed by games.json next to this file.
+small JSON API backed by games.json in the local runtime data directory.
+This server is for localhost debugging only; it does not expose data files.
 
 API:
   POST /api/create   JSON {message, difficulty, recipient, author,
@@ -23,12 +24,17 @@ Then open http://localhost:8000/
 import json
 import os
 import random
-import string
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GAMES_FILE = os.path.join(HERE, "games.json")
+DATA_DIR = os.path.join(HERE, ".local-data")
+GAMES_FILE = os.path.join(DATA_DIR, "games.json")
+GAMES_FILE_LOCK = threading.Lock()
+MAX_REQUEST_BYTES = 64 * 1024
+MAX_MESSAGE_LENGTH = 2000
+MAX_NAME_LENGTH = 32
 
 # Ambiguous characters (0/O, 1/I) are excluded so codes read cleanly.
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -50,10 +56,12 @@ def load_games():
 
 
 def save_games(games):
+    os.makedirs(DATA_DIR, exist_ok=True)
     tmp = GAMES_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(games, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, GAMES_FILE)
+    with GAMES_FILE_LOCK:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(games, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, GAMES_FILE)
 
 
 MAX_CODE_ATTEMPTS = 20  # give up (500) instead of ever overwriting a game
@@ -73,6 +81,8 @@ def make_code(games):
 
 
 class Handler(SimpleHTTPRequestHandler):
+    BLOCKED_PATHS = {"/games.json", "/games.json.tmp"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=HERE, **kwargs)
 
@@ -88,6 +98,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _read_json_body(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0:
+            return {}
+        if length > MAX_REQUEST_BYTES:
+            self._send_json(413, {"error": "request_too_large"})
+            return None
+        raw = self.rfile.read(length)
+        try:
+            return json.loads(raw.decode("utf-8")) if raw else {}
+        except (ValueError, UnicodeDecodeError):
+            self._send_json(400, {"error": "bad_json"})
+            return None
+
+    def _blocked_static_path(self, path):
+        normalized = os.path.normpath(path).replace("\\", "/")
+        return normalized in self.BLOCKED_PATHS or normalized.startswith("/.local-data/")
+
     def do_POST(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/clear":
@@ -96,15 +127,8 @@ class Handler(SimpleHTTPRequestHandler):
         if parsed.path != "/api/create":
             self._send_json(404, {"error": "not_found"})
             return
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = 0
-        raw = self.rfile.read(length) if length > 0 else b""
-        try:
-            data = json.loads(raw.decode("utf-8")) if raw else {}
-        except (ValueError, UnicodeDecodeError):
-            self._send_json(400, {"error": "bad_json"})
+        data = self._read_json_body()
+        if data is None:
             return
 
         message = data.get("message")
@@ -132,8 +156,14 @@ class Handler(SimpleHTTPRequestHandler):
         if music_style not in MUSIC_STYLES:
             music_style = "lively"
 
-        if not isinstance(message, str) or not message.strip():
+        message = message.strip() if isinstance(message, str) else ""
+        recipient = recipient.strip()[:MAX_NAME_LENGTH]
+        author = author.strip()[:MAX_NAME_LENGTH]
+        if not message:
             self._send_json(400, {"error": "message_required"})
+            return
+        if len(message) > MAX_MESSAGE_LENGTH:
+            self._send_json(400, {"error": "message_too_long"})
             return
         if difficulty not in DIFFICULTIES:
             difficulty = "medium"
@@ -171,15 +201,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _handle_clear(self):
         """POST /api/clear {code} — count one win for a real invite code."""
-        try:
-            length = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            length = 0
-        raw = self.rfile.read(length) if length > 0 else b""
-        try:
-            data = json.loads(raw.decode("utf-8")) if raw else {}
-        except (ValueError, UnicodeDecodeError):
-            self._send_json(400, {"error": "bad_json"})
+        data = self._read_json_body()
+        if data is None:
             return
         code = (data.get("code") or "").strip().upper()
         games = load_games()
@@ -210,6 +233,9 @@ class Handler(SimpleHTTPRequestHandler):
             self._send_json(200, resp)
             return
         # Everything else: static files from this directory.
+        if self._blocked_static_path(parsed.path):
+            self._send_json(404, {"error": "not_found"})
+            return
         if parsed.path == "/":
             self.path = "/index.html"
         super().do_GET()
@@ -217,9 +243,11 @@ class Handler(SimpleHTTPRequestHandler):
 
 def main():
     port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
-    print("Starship Message server running at http://localhost:%d/" % port)
+    host = os.environ.get("HOST", "127.0.0.1")
+    server = ThreadingHTTPServer((host, port), Handler)
+    print("Starship Message server running at http://%s:%d/" % (host, port))
     print("Serving files from %s" % HERE)
+    print("Local runtime data directory: %s" % DATA_DIR)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

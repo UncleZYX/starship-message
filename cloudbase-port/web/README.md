@@ -74,8 +74,8 @@ PORT=9000 python3 server.py  # 换端口
 | `game.js` | 游戏核心：循环、飞船/陨石运动、碰撞、进度、难度参数、状态机（含着陆 `landing` 阶段）。**不访问 DOM**，可直接搬进小游戏。 |
 | `ui.js` | DOM 界面层：各界面、表单、中英文切换、输入事件、HUD、信件页。只通过小接口驱动 `game.js`。 |
 | `adapters.js` | 平台适配层：存储（localStorage）、音频（WebAudio 合成音乐/音效）、网络（CloudBase Web SDK `callFunction` 客户端）。移植时只换这一个文件。 |
-| `server.py` | 纯 Python 标准库服务器：静态文件 + JSON API，数据存 `games.json`。 |
-| `games.json` | 邀请码游戏数据（运行时生成，不用手动建）。 |
+| `server.py` | 纯 Python 标准库本地调试服务器：静态文件 + JSON API，数据存 `.local-data/games.json`。 |
+| `.local-data/games.json` | 邀请码游戏数据（运行时生成，不用手动建；不对外暴露）。 |
 | `README.md` | 本文件。 |
 
 ## 参考的 GitHub 项目（只借鉴架构与模式，没有复制代码）
