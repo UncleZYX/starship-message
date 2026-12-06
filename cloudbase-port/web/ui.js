@@ -258,6 +258,7 @@
   var keys = {};
   var dragging = false;
   var pendingConfig = null; // config loaded by code, waiting for the player to tap 开始游戏
+  var pendingCodeRequest = null; // in-flight getGame promise, prevents duplicate code loads
   var custom = { rocket: 'classic', background: 'nebula', planet: 'earth' };
   var assistMode = false;
 
@@ -453,21 +454,31 @@
     if (!code) return;
     if (code === '0000' || code === '00000') {
       // Trial mode: no invite needed, pick a difficulty and play.
+      pendingCodeRequest = null;
       errEl.textContent = '';
       hideEnterInfo();
       showScreen('screen-trial');
       return;
     }
     errEl.textContent = '';
-    A.Net.getGame(code).then(function (cfg) {
+    if (pendingCodeRequest) return;
+
+    var btn = $('enterBtn');
+    if (btn) btn.disabled = true;
+    pendingCodeRequest = A.Net.getGame(code).then(function (cfg) {
       cfg.code = code;
       // Show the enter-page info (clear count, letter hook) and wait
       // for the player to tap 开始游戏 to set off.
       pendingConfig = cfg;
       showEnterInfo(cfg);
+      return cfg;
     }).catch(function (e) {
       pendingConfig = null;
       errEl.textContent = e.message === 'not_found' ? t('codeNotFound') : t('loadFailed');
+      throw e;
+    }).finally(function () {
+      pendingCodeRequest = null;
+      if (btn) btn.disabled = false;
     });
   }
 
@@ -633,7 +644,7 @@
         return;
       }
       hideEnterInfo();
-      loadByCode(code, $('enterError'));
+      loadByCode(clean, $('enterError'));
     });
 
     // Trial mode: pick a difficulty and play right away.
