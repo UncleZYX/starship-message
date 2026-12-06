@@ -664,7 +664,8 @@
       var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
       var scoreAfterBonus = baseScore * (cfg.scoreMultiplier || 1) + bonus;
       var hitPenalty = Math.pow(0.9, hitCount);
-      return Math.max(0, Math.floor(scoreAfterBonus * hitPenalty));
+      var assistPenalty = assistMode ? 0.5 : 1;
+      return Math.max(0, Math.floor(scoreAfterBonus * hitPenalty * assistPenalty));
     }
 
     function updateParticles(dt) {
