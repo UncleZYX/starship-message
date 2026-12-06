@@ -76,6 +76,7 @@
       yourScore: '你的分数',
       localBestScore: '本场最高分：',
       globalBestScore: '全网最高分：',
+      bestScoreLoading: '本场最高分：查询中…',
       retry: '再飞一次',
       winTitle: '你抵达了目标星球！',
       letterFrom: '来自创建者的一封信',
@@ -151,6 +152,7 @@
       yourScore: 'Your score',
       localBestScore: 'This game best: ',
       globalBestScore: 'All players best: ',
+      bestScoreLoading: 'This game best: loading…',
       retry: 'Fly Again',
       winTitle: 'You reached the target planet!',
       letterFrom: 'A letter from the creator',
@@ -428,10 +430,11 @@
             };
             A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
           }
+          $('overBestScore').textContent = t('bestScoreLoading');
           A.Net.getBestScore(currentConfig.code || '').then(function (best) {
             var value = best && Number(best.score);
-            $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : '';
-          }).catch(function () { $('overBestScore').textContent = ''; });
+            $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : t('localBestScore') + '—';
+          }).catch(function () { $('overBestScore').textContent = t('localBestScore') + '—'; });
           showScreen('screen-over');
         }
       }
