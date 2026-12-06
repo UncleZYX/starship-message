@@ -387,7 +387,7 @@
             A.Net.postClear(currentConfig.code).catch(function () { /* ignore */ });
           }
           $('finalScore').textContent = String(r.score);
-          $('globalBestScore').textContent = '';
+          $('globalBestScore').textContent = t('bestScoreLoading');
           if (!currentConfig.trial && currentConfig.code) {
             var scorePayload = {
               code: currentConfig.code,

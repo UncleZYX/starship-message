@@ -27,6 +27,19 @@ function summaryRow(row) {
 }
 
 async function readSummary(scopeKey) {
+  // The SDK PostgreSQL adapter does not return the fixed ALL scope row with
+  // its eq filter, so read the code summary by scope and the global summary
+  // directly from the score detail table.
+  if (scopeKey === ALL_SCOPE) {
+    const { data, error } = await scoreTable
+      .select('score')
+      .order('score', { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : (data ? [data] : []);
+    return summaryRow(rows[0]);
+  }
+
   const { data, error } = await bestTable.select('score').eq('scope_key', scopeKey).limit(1);
   if (error) throw error;
   const rows = Array.isArray(data) ? data : (data ? [data] : []);
@@ -52,7 +65,15 @@ async function refreshSummary(scopeKey, record, recordId) {
     ? await bestTable.insert(row)
     : await bestTable.update(row).eq('scope_key', scopeKey);
 
-  if (error) throw error;
+  if (error) {
+    // The row can be created by another concurrent postScore after this
+    // function read it. In that case the existing summary row is still
+    // the authoritative stored best; reread it instead of failing the
+    // whole score submission.
+    const duplicateKey = error.code === '23505' || /unique constraint/i.test(error.message || '');
+    if (shouldInsert && duplicateKey) return readSummary(scopeKey);
+    throw error;
+  }
   return summaryRow(row);
 }
 
@@ -93,6 +114,8 @@ exports.main = async (event, context) => {
   } catch (summaryError) {
     console.warn('postScore summary update error', { message: summaryError.message || summaryError.code, code: record.code });
   }
+  if (!codeBest) codeBest = await readSummary(record.code).catch(() => null);
+  if (!globalBest) globalBest = await readSummary(ALL_SCOPE).catch(() => null);
 
   return { ok: true, id: id || null, score: record.score, best: codeBest, globalBest };
 };
