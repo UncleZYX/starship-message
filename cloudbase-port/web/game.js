@@ -70,7 +70,6 @@
   var SAFE_RADIUS = 120;     // no shattering within this of the ship
   var MAX_BIG_ALIVE = 5;     // cap on big meteors alive at once
   var MAX_PARTICLES = 300;
-  var POWERUP_BONUS = 150;
   var DISTANCE_PIXEL_BASE = 10000;
   var TIME_WEIGHT = 0.80;
   var DISTANCE_WEIGHT = 0.20;
@@ -182,7 +181,6 @@
     var progress = 0;   // 0..100, distance to the target planet
     var score = 0;
     var dodged = 0;
-    var bonus = 0;
     var hitCount = 0;
     var shipDistance = 0;
     var spawned = 0;    // meteors spawned (debug stats)
@@ -410,17 +408,16 @@
         }
         meteors = [];
         lives = maxLives;
-        bonus += POWERUP_BONUS;
         flash = 1;
         banner = { text: lang === 'en' ? 'Clear! HP restored' : '全清！体力回满', life: 1.4, max: 1.4 };
         powerupCollected.heart++;
-        if (cb.onClear) cb.onClear({ cleared: cleared, bonus: POWERUP_BONUS });
+        if (cb.onClear) cb.onClear({ cleared: cleared });
       } else {
         // Lightning: invincible for 5 seconds (gold shield).
         boltUntil = elapsed + BOLT_SECONDS;
         banner = { text: lang === 'en' ? 'Invincible 5s!' : '无敌 5 秒！', life: 1.4, max: 1.4 };
         powerupCollected.bolt++;
-        if (cb.onClear) cb.onClear({ cleared: 0, bonus: 0 });
+        if (cb.onClear) cb.onClear({ cleared: 0 });
       }
       powerup = null;
       emitHud();
@@ -529,7 +526,6 @@
       progress = 0;
       score = 0;
       dodged = 0;
-      bonus = 0;
       hitCount = 0;
       shipDistance = 0;
       spawned = 0;
@@ -672,10 +668,10 @@
       var timeComponent = Math.min(elapsed / GAME_DURATION, 1) * 1000;
       var distanceComponent = Math.min(shipDistance / DISTANCE_PIXEL_BASE, 1) * 1000;
       var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
-      var scoreAfterBonus = baseScore * (cfg.scoreMultiplier || 1) + bonus;
+      var difficultyScore = baseScore * (cfg.scoreMultiplier || 1);
       var hitPenalty = Math.pow(0.9, hitCount);
       var assistPenalty = assistMode ? 0.5 : 1;
-      return Math.max(0, Math.floor(scoreAfterBonus * hitPenalty * assistPenalty));
+      return Math.max(0, Math.floor(difficultyScore * hitPenalty * assistPenalty));
     }
 
     function updateParticles(dt) {
