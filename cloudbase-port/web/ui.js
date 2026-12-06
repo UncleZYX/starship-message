@@ -387,7 +387,7 @@
             A.Net.postClear(currentConfig.code).catch(function () { /* ignore */ });
           }
           $('finalScore').textContent = String(r.score);
-          $('globalBestScore').textContent = t('bestScoreLoading');
+          $('globalBestScore').textContent = '';
           if (!currentConfig.trial && currentConfig.code) {
             var scorePayload = {
               code: currentConfig.code,
@@ -418,6 +418,7 @@
           cancelAnimationFrame(rafId);
           A.Audio.stopMusic();
           $('overScore').textContent = String(r.score);
+          $('overBestScore').textContent = '';
           if (!currentConfig.trial && currentConfig.code) {
             var scorePayload = {
               code: currentConfig.code,
@@ -454,7 +455,7 @@
   function loadByCode(code, errEl) {
     code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!code) return;
-    if (code === '0000') {
+    if (code === '0000' || code === '00000') {
       // Trial mode: no invite needed, pick a difficulty and play.
       errEl.textContent = '';
       hideEnterInfo();
@@ -626,6 +627,7 @@
       ev.preventDefault();
       var code = $('codeInput').value;
       var clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (clean === '0000' || clean === '00000') clean = '0000';
       // Config already loaded (clear count / letter hook shown):
       // same code + tap again = set off.
       if (pendingConfig && clean === pendingConfig.code) {
@@ -739,9 +741,9 @@
       var cleanCode = codeParam.toUpperCase().replace(/[^A-Z0-9]/g, '');
       showScreen('screen-enter');
       $('codeInput').value = cleanCode;
-      if (cleanCode === '0000') {
-        // Trial code: straight to the difficulty picker, as before.
-        loadByCode(codeParam, errEl);
+      if (cleanCode === '0000' || cleanCode === '00000') {
+        // Trial code: straight to the difficulty picker without any database call.
+        loadByCode('0000', errEl);
       }
       // Any other code stays pre-filled here until the player taps
       // 开始游戏 — the enter form submit below loads it.
