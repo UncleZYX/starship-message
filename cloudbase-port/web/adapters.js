@@ -360,7 +360,7 @@
     },
     postScore: function (payload) {
       return callCloudFunction('postScore', payload).then(function (result) {
-        return { id: result.id, score: result.score };
+        return { id: result.id, score: result.score, best: result.best || null };
       });
     },
     getBestScore: function (code) {

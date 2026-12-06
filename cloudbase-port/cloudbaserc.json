@@ -11,8 +11,8 @@
       "name": "createGame",
       "handler": "index.main",
       "runtime": "Nodejs24.11",
-      "timeout": 10,
-      "memorySize": 1024,
+      "timeout": 3,
+      "memorySize": 256,
       "installDependency": true,
       "envVariables": {
         "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"
@@ -22,8 +22,8 @@
       "name": "getGame",
       "handler": "index.main",
       "runtime": "Nodejs24.11",
-      "timeout": 10,
-      "memorySize": 1024,
+      "timeout": 3,
+      "memorySize": 256,
       "installDependency": true,
       "envVariables": {
         "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"
@@ -33,8 +33,8 @@
       "name": "incrementClears",
       "handler": "index.main",
       "runtime": "Nodejs24.11",
-      "timeout": 10,
-      "memorySize": 1024,
+      "timeout": 3,
+      "memorySize": 256,
       "installDependency": true,
       "envVariables": {
         "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"
@@ -44,8 +44,8 @@
       "name": "postScore",
       "handler": "index.main",
       "runtime": "Nodejs24.11",
-      "timeout": 10,
-      "memorySize": 1024,
+      "timeout": 3,
+      "memorySize": 256,
       "installDependency": true,
       "envVariables": {
         "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"
@@ -55,8 +55,8 @@
       "name": "getBestScore",
       "handler": "index.main",
       "runtime": "Nodejs24.11",
-      "timeout": 10,
-      "memorySize": 1024,
+      "timeout": 3,
+      "memorySize": 256,
       "installDependency": true,
       "envVariables": {
         "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"

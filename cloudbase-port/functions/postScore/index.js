@@ -19,6 +19,17 @@ function normalizeScoreInput(event) {
   return { code, difficulty, score, duration, distance, hits };
 }
 
+async function queryBestScore(code) {
+  let query = scoreTable.select('score');
+  if (code) query = query.eq('code', code);
+  const { data, error } = await query.order('score', { ascending: false }).limit(1);
+  if (error) throw error;
+  const rows = Array.isArray(data) ? data : (data ? [data] : []);
+  const row = rows[0];
+  if (!row || row.score === null || row.score === undefined) return null;
+  return { score: Number(row.score || 0) };
+}
+
 exports.main = async (event, context) => {
   if (!security.isAllowedOrigin(event, context)) {
     console.warn('postScore blocked origin');
@@ -47,5 +58,13 @@ exports.main = async (event, context) => {
 
   const row = Array.isArray(data) ? data[0] : data;
   const id = row && row.id !== null && row.id !== undefined ? Number(row.id) : null;
-  return { ok: true, id: id || null, score: record.score };
+
+  let best = null;
+  try {
+    best = await queryBestScore(record.code);
+  } catch (queryError) {
+    console.warn('postScore best-score query error', { message: queryError.message || queryError.code, code: record.code });
+  }
+
+  return { ok: true, id: id || null, score: record.score, best };
 };

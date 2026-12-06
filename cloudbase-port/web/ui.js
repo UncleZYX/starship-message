@@ -397,12 +397,11 @@
               distance: Number(r.distance || 0),
               hits: Number(r.hits || 0)
             };
-            A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+            A.Net.postScore(scorePayload).then(function (result) {
+              var value = result.best && Number(result.best.score);
+              $('globalBestScore').textContent = value > 0 ? t('globalBestScore') + String(value) : '';
+            }).catch(function () { $('globalBestScore').textContent = ''; });
           }
-          A.Net.getBestScore('').then(function (best) {
-            var value = best && Number(best.score);
-            $('globalBestScore').textContent = value > 0 ? t('globalBestScore') + String(value) : '';
-          }).catch(function () { $('globalBestScore').textContent = ''; });
           if (currentConfig.trial) {
             // Trial win: open a letter that guides the player to create
             // their own game instead of a plain congratulations screen.
@@ -428,13 +427,12 @@
               distance: Number(r.distance || 0),
               hits: Number(r.hits || 0)
             };
-            A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+            $('overBestScore').textContent = t('bestScoreLoading');
+            A.Net.postScore(scorePayload).then(function (result) {
+              var value = result.best && Number(result.best.score);
+              $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : t('localBestScore') + '—';
+            }).catch(function () { $('overBestScore').textContent = t('localBestScore') + '—'; });
           }
-          $('overBestScore').textContent = t('bestScoreLoading');
-          A.Net.getBestScore(currentConfig.code || '').then(function (best) {
-            var value = best && Number(best.score);
-            $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : t('localBestScore') + '—';
-          }).catch(function () { $('overBestScore').textContent = t('localBestScore') + '—'; });
           showScreen('screen-over');
         }
       }
