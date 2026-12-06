@@ -386,15 +386,17 @@
           }
           $('finalScore').textContent = String(r.score);
           $('globalBestScore').textContent = '';
-          var scorePayload = {
-            code: currentConfig.code || '',
-            difficulty: r.difficulty || currentConfig.difficulty || 'medium',
-            score: Math.floor(r.score || 0),
-            duration: Number(r.elapsed || 0),
-            distance: Number(r.distance || 0),
-            hits: Number(r.hits || 0)
-          };
-          A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+          if (!currentConfig.trial && currentConfig.code) {
+            var scorePayload = {
+              code: currentConfig.code,
+              difficulty: r.difficulty || currentConfig.difficulty || 'medium',
+              score: Math.floor(r.score || 0),
+              duration: Number(r.elapsed || 0),
+              distance: Number(r.distance || 0),
+              hits: Number(r.hits || 0)
+            };
+            A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+          }
           A.Net.getBestScore('').then(function (best) {
             var value = best && Number(best.score);
             $('globalBestScore').textContent = value > 0 ? t('globalBestScore') + String(value) : '';
@@ -415,15 +417,17 @@
           cancelAnimationFrame(rafId);
           A.Audio.stopMusic();
           $('overScore').textContent = String(r.score);
-          var scorePayload = {
-            code: currentConfig.code || '',
-            difficulty: r.difficulty || currentConfig.difficulty || 'medium',
-            score: Math.floor(r.score || 0),
-            duration: Number(r.elapsed || 0),
-            distance: Number(r.distance || 0),
-            hits: Number(r.hits || 0)
-          };
-          A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+          if (!currentConfig.trial && currentConfig.code) {
+            var scorePayload = {
+              code: currentConfig.code,
+              difficulty: r.difficulty || currentConfig.difficulty || 'medium',
+              score: Math.floor(r.score || 0),
+              duration: Number(r.elapsed || 0),
+              distance: Number(r.distance || 0),
+              hits: Number(r.hits || 0)
+            };
+            A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+          }
           A.Net.getBestScore(currentConfig.code || '').then(function (best) {
             var value = best && Number(best.score);
             $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : '';

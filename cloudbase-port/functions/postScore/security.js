@@ -137,6 +137,10 @@ function reject(error) {
   return { ok: false, error };
 }
 
+function isValidScoreCode(code) {
+  return Boolean(code) && CODE_REGEX.test(code);
+}
+
 module.exports = {
   CODE_REGEX,
   DIFFICULTIES,
@@ -148,6 +152,7 @@ module.exports = {
   validateGameInput,
   normalizeCode,
   isValidCode,
+  isValidScoreCode,
   makeCode,
   mapGameRow,
   reject,

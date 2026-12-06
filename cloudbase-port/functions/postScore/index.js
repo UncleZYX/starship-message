@@ -26,6 +26,7 @@ exports.main = async (event, context) => {
   }
 
   const record = normalizeScoreInput(event);
+  if (!security.isValidScoreCode(record.code)) return security.reject('invalid_code');
   if (record.score <= 0 || record.score > security.MAX_SCORE) return security.reject('invalid_score');
   if (record.duration > security.MAX_DURATION || record.distance > security.MAX_DISTANCE) return security.reject('invalid_score');
   if (record.hits > security.MAX_HITS) return security.reject('invalid_score');
@@ -47,6 +48,4 @@ exports.main = async (event, context) => {
   const row = Array.isArray(data) ? data[0] : data;
   const id = row && row.id !== null && row.id !== undefined ? Number(row.id) : null;
   return { ok: true, id: id || null, score: record.score };
-
-  return { ok: true, id, score: record.score };
 };

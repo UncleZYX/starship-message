@@ -16,6 +16,7 @@ exports.main = async (event, context) => {
   }
 
   const code = security.normalizeCode(event && event.code);
+  if (code && !security.isValidCode(code)) return security.reject('invalid_code');
   let query = scoreTable.select('score');
   if (code) query = query.eq('code', code);
 
