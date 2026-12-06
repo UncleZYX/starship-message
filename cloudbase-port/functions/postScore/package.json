@@ -1,5 +1,5 @@
 {
-  "name": "increment-clears",
+  "name": "post-score",
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {

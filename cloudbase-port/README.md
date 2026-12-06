@@ -6,8 +6,8 @@
 
 - CloudBase 环境：`doubao-base01-d5gnw3pljae742898`，地域 `ap-shanghai`。
 - PostgreSQL 表：`public.games`，版本化迁移已在云端应用成功。
-- 五个 Event 云函数：`createGame`、`getGame`、`incrementClears`、`postScore`、`getBestScore`。
-- 浏览器端已完成创建、按邀请码读取、通关计数三条链路复测。
+- 四个现行 Event 云函数：`createGame`、`getGame`、`postScore`、`getBestScore`；`incrementClears` 已并入 `postScore`，前端不再单独调用。
+- 浏览器端已完成创建、按邀请码读取、通关计分与通关计数合并链路复测。
 - CloudBase 静态托管试玩地址：
 
   https://doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com/starship-cloudbase/
@@ -28,9 +28,8 @@ cloudbase-port/
 ├── functions/
 │   ├── createGame/               # 创建邀请信件
 │   ├── getGame/                  # 按邀请码读取信件
-│   ├── incrementClears/          # 通关次数 +1
-│   ├── postScore/               # 保存通关分数
-│   └── getBestScore/            # 查询全网最高分或指定邀请码最高分
+│   ├── postScore/               # 保存分数；通关时在同一调用内累加通关次数
+│   └── getBestScore/            # 查询全网最高分或指定邀请码最高分（前端现行流程未调用）
 ├── cloudbase/migrations/         # PostgreSQL 版本化迁移 SQL
 ├── schema/games.schema.json      # PG 表字段、枚举和约束说明
 ├── cloudbaserc.json              # CLI 环境、迁移目录和函数配置
@@ -43,8 +42,7 @@ cloudbase-port/
 | --- | --- | --- | --- |
 | `Net.createGame` | `createGame` | `message`, `recipient`, `author`, `difficulty`, `rocketType`, `backgroundType`, `planetType`, `musicStyle`, `assistMode` | `{ code }`；失败返回 `{ error }` |
 | `Net.getGame` | `getGame` | `code` | 标准化信件对象；不存在返回 `{ error: 'not_found' }` |
-| `Net.postClear` | `incrementClears` | `code` | `{ clears }`；不存在返回 `{ error: 'not_found' }` |
-| `Net.postScore` | `postScore` | `code`, `difficulty`, `score`, `duration`, `distance`, `hits` | 保存本场分数；非法分数返回 `{ error }` |
+| `Net.postScore` | `postScore` | `code`, `difficulty`, `score`, `duration`, `distance`, `hits`, `cleared` | 保存本场分数；`cleared: true` 时同一调用内累加通关次数；非法分数返回 `{ error }` |
 | `Net.getBestScore` | `getBestScore` | `code`；空字符串表示全网 | 全网最高分或指定邀请码最高分；无记录返回 `record: null` |
 
 ## 数据库字段
@@ -77,7 +75,7 @@ cloudbase-port/
 1. **域名校验**：函数检查 Origin / Referer，只允许配置的托管域名和原始 GitHub Pages 域名。
 2. **邀请码约束**：6 位格式由函数正则校验，PG 主键保证唯一；无效字符和重复码在服务端处理。
 3. **输入长度与枚举白名单**：正文、昵称长度受限；难度、外观、星球、音乐风格只接受白名单值，无效值回退默认。
-4. **服务端限流**：按浏览器指纹使用 PostgreSQL 计数器做分布式限流；创建、读取、通关分别限制频率。
+4. **服务端限流**：按浏览器指纹使用 PostgreSQL 计数器做分布式限流；创建、读取分别限制频率。
 5. **数据库约束**：PG CHECK 约束覆盖长度、枚举、非负通关次数和邀请码格式；RLS 已启用，未向 `anon` / `authenticated` 开放业务表 GRANT。
 6. **查询方式**：函数使用 CloudBase PG 查询构造器读写表，不拼接原始 SQL 字符串。
 7. **凭证隔离**：服务端 Key 只存在云端函数环境变量；前端只持有公开 publishable key。
@@ -93,7 +91,7 @@ tcb login
 tcb db pg migration up -e doubao-base01-d5gnw3pljae742898
 
 # 3. 部署云函数
-tcb fn deploy createGame getGame incrementClears postScore getBestScore
+tcb fn deploy createGame getGame postScore getBestScore
 
 # 4. 部署静态前端到独立托管路径
 tcb hosting deploy ./web /starship-cloudbase
@@ -104,7 +102,7 @@ tcb hosting deploy ./web /starship-cloudbase
 ## 已知限制
 
 - 限流当前使用 PostgreSQL 计数器；指纹基于请求 IP 与域名，未做浏览器设备去重，正式开放前可按需叠加登录态或验证码。
-- 通关计数已由数据库 RPC `increment_game_clear` 原子递增，并同步刷新 `updated_at`。
+- 通关计数由 `postScore` 在 `cleared: true` 时调用数据库 RPC `increment_game_clear` 原子递增，并同步刷新 `updated_at`；失败结算不传 `cleared`，不累加计数。
 - 计分：难度倍率为简单 1.0、中等 1.1、困难 1.3、挑战 1.5；基础分按存活时长 80%、飞船移动轨迹像素距离 20% 计算，距离累计上限为 10000 像素；每次被陨石击中扣当前结算分 10%；开启导弹护航辅助模式后总分按 50% 计算。失败页显示当前邀请码下最高分；胜利页显示所有玩家全网最高分。
 - 后端 Event 云函数按官方迁移说明使用 `@cloudbase/js-sdk` v3；该 SDK 同时兼容 Node 服务端和 Web 浏览器调用。
 - 旧 Supabase 数据按要求不迁移；本目录只承载 CloudBase 新链路。

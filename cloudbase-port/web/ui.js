@@ -381,11 +381,6 @@
           cancelAnimationFrame(rafId);
           A.Audio.sfx('win');
           A.Audio.startMusic('letter', musicForBackground(currentConfig.backgroundType || 'nebula'));
-          // Count one win for a real invite code (trial never counts,
-          // and one win adds exactly one — onWin fires once per game).
-          if (currentConfig && !currentConfig.trial && currentConfig.code) {
-            A.Net.postClear(currentConfig.code).catch(function () { /* ignore */ });
-          }
           $('finalScore').textContent = String(r.score);
           $('globalBestScore').textContent = '';
           if (!currentConfig.trial && currentConfig.code) {
@@ -395,7 +390,8 @@
               score: Math.floor(r.score || 0),
               duration: Number(r.elapsed || 0),
               distance: Number(r.distance || 0),
-              hits: Number(r.hits || 0)
+              hits: Number(r.hits || 0),
+              cleared: true
             };
             A.Net.postScore(scorePayload).then(function (result) {
               var value = result.globalBest && Number(result.globalBest.score);

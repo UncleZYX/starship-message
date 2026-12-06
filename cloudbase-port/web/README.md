@@ -8,10 +8,10 @@
 ## 后端：CloudBase 云函数
 
 - **CloudBase 试玩地址**：https://doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com/starship-cloudbase/
-- 本目录前端通过 CloudBase Web SDK 调用三个 Event 云函数：`createGame`、`getGame`、`incrementClears`。
+- 本目录前端通过 CloudBase Web SDK 调用现行 Event 云函数：`createGame`、`getGame`、`postScore`。
 - 数据保存在 CloudBase PostgreSQL 表 `public.games`；浏览器不直连数据库，所有读写都经过云函数和服务端校验。
 - `adapters.js` 中的 publishable key 是浏览器公开客户端凭证；后端服务端 Key 只保存在云端函数环境变量，不进入前端源码。
-- 试玩模式（`0000`）不走任何后端。真实邀请码通关时前端调 `incrementClears` 恰好一次；试玩不调、未知码不调。
+- 试玩模式（`0000`）不走任何后端。真实邀请码通关时，`postScore` 在保存分数的同一调用内累加通关次数；失败结算不累加；试玩不调、未知码不调。
 - 原始 Supabase GitHub Pages 版本保留在仓库根目录，未被本副本修改；旧 Supabase 数据按要求不迁移。
 - `server.py` 仅保留为本地静态/JSON 调试参考；CloudBase 托管页面使用云函数链路，不走本地 `/api`。
 
@@ -60,7 +60,7 @@ PORT=9000 python3 server.py  # 换端口
 | --- | --- | --- |
 | `createGame` | `message, recipient, author, difficulty, rocketType, backgroundType, planetType, musicStyle, assistMode` | `{ code }`；校验失败或限流返回 `{ error }` |
 | `getGame` | `code` | 标准化信件对象；不存在返回 `{ error: "not_found" }` |
-| `incrementClears` | `code` | `{ clears }`；不存在返回 `{ error: "not_found" }` |
+| `postScore` | `code`, `difficulty`, `score`, `duration`, `distance`, `hits`, `cleared` | `{ id, score, best, globalBest, clears }`；失败局不传 `cleared`，通关局传 `cleared: true`；不存在或非法分数返回 `{ error }` |
 
 `difficulty` 为 `easy / medium / hard / challenge`；`rocketType / backgroundType / planetType` 各 3 选 1；`musicStyle` 由客户端按背景算出；`assistMode` 为布尔值；邀请码为 6 位大写字母+数字（去掉易混淆的 `0/O/1/I`）。
 

@@ -310,25 +310,6 @@
     return anonymousSessionPromise;
   }
 
-  function readPendingClears() {
-    var list = Storage.get('sm_pending_clears', []);
-    return Array.isArray(list) ? list.filter(function (code) { return typeof code === 'string' && code; }) : [];
-  }
-
-  function writePendingClears(list) {
-    Storage.set('sm_pending_clears', list);
-  }
-
-  function addPendingClear(code) {
-    var list = readPendingClears();
-    if (list.indexOf(code) < 0) list.push(code);
-    writePendingClears(list);
-  }
-
-  function removePendingClear(code) {
-    writePendingClears(readPendingClears().filter(function (item) { return item !== code; }));
-  }
-
   function callCloudFunction(name, data) {
     return ensureAnonymousSession().then(function () {
       return getCloudBaseApp().callFunction({ name: name, data: data || {} });
@@ -364,29 +345,14 @@
           id: result.id,
           score: result.score,
           best: result.best || null,
-          globalBest: result.globalBest || null
+          globalBest: result.globalBest || null,
+          clears: result.clears === null || result.clears === undefined ? null : Number(result.clears)
         };
       });
     },
     getBestScore: function (code) {
       return callCloudFunction('getBestScore', { code: code || '' }).then(function (result) {
         return result.record || null;
-      });
-    },
-    postClear: function (code) {
-      addPendingClear(code);
-      function callOnce() {
-        return callCloudFunction('incrementClears', { code: code }).then(function (result) {
-          removePendingClear(code);
-          return { clears: result.clears };
-        });
-      }
-      return callOnce().catch(function (firstError) {
-        return new Promise(function (resolve, reject) {
-          setTimeout(function () {
-            callOnce().then(resolve, reject);
-          }, 500);
-        });
       });
     }
   };

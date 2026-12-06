@@ -30,17 +30,6 @@
       }
     },
     {
-      "name": "incrementClears",
-      "handler": "index.main",
-      "runtime": "Nodejs24.11",
-      "timeout": 3,
-      "memorySize": 1024,
-      "installDependency": true,
-      "envVariables": {
-        "ALLOWED_HOSTS": "unclezyx.github.io,doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com"
-      }
-    },
-    {
       "name": "postScore",
       "handler": "index.main",
       "runtime": "Nodejs24.11",

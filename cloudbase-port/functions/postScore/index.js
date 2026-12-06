@@ -7,8 +7,9 @@ const ENV_ID = 'doubao-base01-d5gnw3pljae742898';
 const REGION = 'ap-shanghai';
 process.env.TENCENTCLOUD_REGION = REGION;
 const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
-const scoreTable = app.rdb().from('score_records');
-const bestTable = app.rdb().from('score_best_summary');
+const rdb = app.rdb();
+const scoreTable = rdb.from('score_records');
+const bestTable = rdb.from('score_best_summary');
 const ALL_SCOPE = 'ALL';
 
 function normalizeScoreInput(event) {
@@ -18,7 +19,8 @@ function normalizeScoreInput(event) {
   const distance = Math.max(0, Number(event && event.distance) || 0);
   const hits = Math.max(0, Math.floor(Number(event && event.hits) || 0));
   const code = security.normalizeCode(event && event.code);
-  return { code, difficulty, score, duration, distance, hits };
+  const cleared = event && event.cleared === true;
+  return { code, difficulty, score, duration, distance, hits, cleared };
 }
 
 function summaryRow(row) {
@@ -108,6 +110,7 @@ exports.main = async (event, context) => {
 
   let codeBest = null;
   let globalBest = null;
+  let clears = null;
   try {
     codeBest = await refreshSummary(record.code, record, id);
     globalBest = await refreshSummary(ALL_SCOPE, record, id);
@@ -117,5 +120,14 @@ exports.main = async (event, context) => {
   if (!codeBest) codeBest = await readSummary(record.code).catch(() => null);
   if (!globalBest) globalBest = await readSummary(ALL_SCOPE).catch(() => null);
 
-  return { ok: true, id: id || null, score: record.score, best: codeBest, globalBest };
+  if (record.cleared) {
+    const clearResult = await rdb.rpc('increment_game_clear', { p_code: record.code });
+    if (clearResult.error) {
+      console.warn('postScore clear count rpc error', { message: clearResult.error.message || clearResult.error.code, code: record.code });
+    } else {
+      clears = clearResult.data === null || clearResult.data === undefined ? null : Number(clearResult.data);
+    }
+  }
+
+  return { ok: true, id: id || null, score: record.score, best: codeBest, globalBest, clears };
 };
