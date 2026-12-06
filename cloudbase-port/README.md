@@ -30,7 +30,7 @@ cloudbase-port/
 │   ├── getGame/                  # 按邀请码读取信件
 │   ├── incrementClears/          # 通关次数 +1
 │   ├── postScore/               # 保存通关分数
-│   └── getBestScore/            # 查询全局最高分
+│   └── getBestScore/            # 查询全网最高分或指定邀请码最高分
 ├── cloudbase/migrations/         # PostgreSQL 版本化迁移 SQL
 ├── schema/games.schema.json      # PG 表字段、枚举和约束说明
 ├── cloudbaserc.json              # CLI 环境、迁移目录和函数配置
@@ -44,8 +44,8 @@ cloudbase-port/
 | `Net.createGame` | `createGame` | `message`, `recipient`, `author`, `difficulty`, `rocketType`, `backgroundType`, `planetType`, `musicStyle`, `assistMode` | `{ code }`；失败返回 `{ error }` |
 | `Net.getGame` | `getGame` | `code` | 标准化信件对象；不存在返回 `{ error: 'not_found' }` |
 | `Net.postClear` | `incrementClears` | `code` | `{ clears }`；不存在返回 `{ error: 'not_found' }` |
-| `Net.postScore` | `postScore` | `code`, `difficulty`, `score`, `duration`, `distance` | `{ id, score }`；非法分数返回 `{ error }` |
-| `Net.getBestScore` | `getBestScore` | 无 | 全局最高分记录；无记录返回 `record: null` |
+| `Net.postScore` | `postScore` | `code`, `difficulty`, `score`, `duration`, `distance`, `hits` | 保存本场分数；非法分数返回 `{ error }` |
+| `Net.getBestScore` | `getBestScore` | `code`；空字符串表示全网 | 全网最高分或指定邀请码最高分；无记录返回 `record: null` |
 
 ## 数据库字段
 
@@ -105,6 +105,6 @@ tcb hosting deploy ./web /starship-cloudbase
 
 - 限流当前使用 PostgreSQL 计数器；指纹基于请求 IP 与域名，未做浏览器设备去重，正式开放前可按需叠加登录态或验证码。
 - 通关计数已由数据库 RPC `increment_game_clear` 原子递增，并同步刷新 `updated_at`。
-- 计分：难度倍率为简单 1.0、中等 1.1、困难 1.3、挑战 1.5；基础分按存活时长 80%、飞船移动距离 20% 计算。失败页显示本机同难度历史最高分；胜利页显示所有玩家全局最高分。
+- 计分：难度倍率为简单 1.0、中等 1.1、困难 1.3、挑战 1.5；基础分按存活时长 80%、飞船移动距离 20% 计算；每次被陨石击中扣当前结算分 10%。失败页显示当前邀请码下最高分；胜利页显示所有玩家全网最高分。
 - 后端 Event 云函数按官方迁移说明使用 `@cloudbase/js-sdk` v3；该 SDK 同时兼容 Node 服务端和 Web 浏览器调用。
 - 旧 Supabase 数据按要求不迁移；本目录只承载 CloudBase 新链路。
