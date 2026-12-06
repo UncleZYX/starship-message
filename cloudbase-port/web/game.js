@@ -58,10 +58,10 @@
    * cranked far above hard on density and speed, with 1 life.
    */
   var DIFFICULTY = {
-    easy:      { spawnMs: 700, extraChance: 0.15, speedMin: 60,  speedMax: 115, shipSpeed: 350, sizeMin: 16, sizeMax: 30, lives: 4, bigChance: 0.12 },
-    medium:    { spawnMs: 480, extraChance: 0.25, speedMin: 90,  speedMax: 155, shipSpeed: 330, sizeMin: 16, sizeMax: 34, lives: 3, bigChance: 0.20 },
-    hard:      { spawnMs: 330, extraChance: 0.35, speedMin: 125, speedMax: 205, shipSpeed: 310, sizeMin: 15, sizeMax: 38, lives: 2, bigChance: 0.32 },
-    challenge: { spawnMs: 170, extraChance: 0.55, speedMin: 200, speedMax: 330, shipSpeed: 270, sizeMin: 14, sizeMax: 42, lives: 1, bigChance: 0.50 }
+    easy:      { spawnMs: 700, extraChance: 0.15, speedMin: 60,  speedMax: 115, shipSpeed: 350, sizeMin: 16, sizeMax: 30, lives: 4, bigChance: 0.12, scoreMultiplier: 1.0 },
+    medium:    { spawnMs: 480, extraChance: 0.25, speedMin: 90,  speedMax: 155, shipSpeed: 330, sizeMin: 16, sizeMax: 34, lives: 3, bigChance: 0.20, scoreMultiplier: 1.1 },
+    hard:      { spawnMs: 330, extraChance: 0.35, speedMin: 125, speedMax: 205, shipSpeed: 310, sizeMin: 15, sizeMax: 38, lives: 2, bigChance: 0.32, scoreMultiplier: 1.3 },
+    challenge: { spawnMs: 170, extraChance: 0.55, speedMin: 200, speedMax: 330, shipSpeed: 270, sizeMin: 14, sizeMax: 42, lives: 1, bigChance: 0.50, scoreMultiplier: 1.5 }
   };
 
   var GAME_DURATION = 30;    // every difficulty: 30s of dodging, then landing
@@ -71,6 +71,8 @@
   var MAX_BIG_ALIVE = 5;     // cap on big meteors alive at once
   var MAX_PARTICLES = 300;
   var POWERUP_BONUS = 150;
+  var TIME_WEIGHT = 0.80;
+  var DISTANCE_WEIGHT = 0.20;
   var BOLT_SECONDS = 5;      // lightning invincibility
   var HEART_T_MIN = 8;       // heart appears once, 8-14s into the game
   var HEART_T_MAX = 14;
@@ -180,6 +182,7 @@
     var score = 0;
     var dodged = 0;
     var bonus = 0;
+    var shipDistance = 0;
     var spawned = 0;    // meteors spawned (debug stats)
     var spawnedBig = 0; // big meteors spawned (debug stats)
     var lives = cfg.lives;
@@ -512,7 +515,8 @@
       if (lives <= 0) {
         state = 'over';
         burst(ship.x, ship.y, '#ff6b6b');
-        if (cb.onGameOver) cb.onGameOver({ score: score, dodged: dodged });
+        score = computeScore();
+        if (cb.onGameOver) cb.onGameOver({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName });
       }
     }
 
@@ -523,6 +527,7 @@
       score = 0;
       dodged = 0;
       bonus = 0;
+      shipDistance = 0;
       spawned = 0;
       spawnedBig = 0;
       lives = cfg.lives;
@@ -650,6 +655,13 @@
       }
     }
 
+    function computeScore() {
+      var timeComponent = Math.min(elapsed / GAME_DURATION, 1) * 1000;
+      var distanceComponent = Math.min(shipDistance / (cfg.shipSpeed * GAME_DURATION), 1) * 1000;
+      var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
+      return Math.max(0, Math.floor(baseScore * (cfg.scoreMultiplier || 1) + bonus));
+    }
+
     function updateParticles(dt) {
       for (var j = particles.length - 1; j >= 0; j--) {
         var p = particles[j];
@@ -686,6 +698,8 @@
       approach = progress / 100;
 
       // --- ship movement: drag target wins, else keyboard velocity ---
+      var prevShipX = ship.x;
+      var prevShipY = ship.y;
       if (target) {
         var dx = target.x - ship.x;
         var dy = target.y - ship.y;
@@ -701,6 +715,7 @@
       }
       ship.x = clamp(ship.x, 22, W - 22);
       ship.y = clamp(ship.y, 50, H - 30);
+      shipDistance += Math.sqrt(Math.pow(ship.x - prevShipX, 2) + Math.pow(ship.y - prevShipY, 2));
       ship.flame = 0.6 + Math.random() * 0.4;
 
       // --- spawn meteors (v3: shorter interval + a chance of a
@@ -790,7 +805,7 @@
       updateMissile(dt);
 
       updateParticles(dt);
-      score = Math.floor(progress * 10) + dodged * 5 + bonus;
+      score = computeScore();
       emitHud();
     }
 
@@ -852,9 +867,9 @@
       updateParticles(dt);
       if (landingT >= LAND_ZOOM + LAND_SETTLE + LAND_WELCOME) {
         state = 'won';
-        score = Math.floor(progress * 10) + dodged * 5 + bonus;
+        score = computeScore();
         emitHud();
-        if (cb.onWin) cb.onWin({ score: score, dodged: dodged });
+        if (cb.onWin) cb.onWin({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName });
       }
     }
 
@@ -1636,6 +1651,9 @@
           banner: banner ? banner.text : null,
           planetR: planetGeom().r,
           score: score,
+          difficulty: difficultyName,
+          elapsed: elapsed,
+          distance: Math.round(shipDistance),
           spawned: spawned,
           spawnedBig: spawnedBig,
           lives: lives,

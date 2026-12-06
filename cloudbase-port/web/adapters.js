@@ -358,6 +358,16 @@
         return result.game;
       });
     },
+    postScore: function (payload) {
+      return callCloudFunction('postScore', payload).then(function (result) {
+        return { id: result.id, score: result.score };
+      });
+    },
+    getBestScore: function () {
+      return callCloudFunction('getBestScore', {}).then(function (result) {
+        return result.record || null;
+      });
+    },
     postClear: function (code) {
       addPendingClear(code);
       function callOnce() {

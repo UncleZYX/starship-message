@@ -6,7 +6,7 @@
 
 - CloudBase 环境：`doubao-base01-d5gnw3pljae742898`，地域 `ap-shanghai`。
 - PostgreSQL 表：`public.games`，版本化迁移已在云端应用成功。
-- 三个 Event 云函数：`createGame`、`getGame`、`incrementClears`。
+- 五个 Event 云函数：`createGame`、`getGame`、`incrementClears`、`postScore`、`getBestScore`。
 - 浏览器端已完成创建、按邀请码读取、通关计数三条链路复测。
 - CloudBase 静态托管试玩地址：
 
@@ -28,7 +28,9 @@ cloudbase-port/
 ├── functions/
 │   ├── createGame/               # 创建邀请信件
 │   ├── getGame/                  # 按邀请码读取信件
-│   └── incrementClears/          # 通关次数 +1
+│   ├── incrementClears/          # 通关次数 +1
+│   ├── postScore/               # 保存通关分数
+│   └── getBestScore/            # 查询全局最高分
 ├── cloudbase/migrations/         # PostgreSQL 版本化迁移 SQL
 ├── schema/games.schema.json      # PG 表字段、枚举和约束说明
 ├── cloudbaserc.json              # CLI 环境、迁移目录和函数配置
@@ -42,6 +44,8 @@ cloudbase-port/
 | `Net.createGame` | `createGame` | `message`, `recipient`, `author`, `difficulty`, `rocketType`, `backgroundType`, `planetType`, `musicStyle`, `assistMode` | `{ code }`；失败返回 `{ error }` |
 | `Net.getGame` | `getGame` | `code` | 标准化信件对象；不存在返回 `{ error: 'not_found' }` |
 | `Net.postClear` | `incrementClears` | `code` | `{ clears }`；不存在返回 `{ error: 'not_found' }` |
+| `Net.postScore` | `postScore` | `code`, `difficulty`, `score`, `duration`, `distance` | `{ id, score }`；非法分数返回 `{ error }` |
+| `Net.getBestScore` | `getBestScore` | 无 | 全局最高分记录；无记录返回 `record: null` |
 
 ## 数据库字段
 
@@ -66,7 +70,7 @@ cloudbase-port/
 
 - 后端服务端凭证只保存在云端函数环境变量 `CLOUDBASE_APIKEY`，用于函数访问 PostgreSQL；不写入仓库、前端、日志或最终回复。
 - 前端 `adapters.js` 中的 CloudBase publishable key 是浏览器公开客户端凭证，只用于匿名会话和云函数调用，不等同于后端 `service_role` 服务端 Key。
-- 浏览器不直连 `public.games`；所有读写都经过三个云函数。
+- 浏览器不直连 `public.games` 或 `public.score_records`；所有读写都经过云函数。
 
 ## 安全加固清单
 
@@ -88,8 +92,8 @@ tcb login
 # 2. 在 cloudbase-port 目录应用 PostgreSQL 迁移
 tcb db pg migration up -e doubao-base01-d5gnw3pljae742898
 
-# 3. 部署三个云函数
-tcb fn deploy createGame getGame incrementClears
+# 3. 部署云函数
+tcb fn deploy createGame getGame incrementClears postScore getBestScore
 
 # 4. 部署静态前端到独立托管路径
 tcb hosting deploy ./web /starship-cloudbase
@@ -101,5 +105,6 @@ tcb hosting deploy ./web /starship-cloudbase
 
 - 限流当前使用 PostgreSQL 计数器；指纹基于请求 IP 与域名，未做浏览器设备去重，正式开放前可按需叠加登录态或验证码。
 - 通关计数已由数据库 RPC `increment_game_clear` 原子递增，并同步刷新 `updated_at`。
+- 计分：难度倍率为简单 1.0、中等 1.1、困难 1.3、挑战 1.5；基础分按存活时长 80%、飞船移动距离 20% 计算。失败页显示本机同难度历史最高分；胜利页显示所有玩家全局最高分。
 - 后端 Event 云函数按官方迁移说明使用 `@cloudbase/js-sdk` v3；该 SDK 同时兼容 Node 服务端和 Web 浏览器调用。
 - 旧 Supabase 数据按要求不迁移；本目录只承载 CloudBase 新链路。

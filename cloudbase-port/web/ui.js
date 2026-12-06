@@ -74,6 +74,8 @@
       score: '分数',
       gameOver: '飞船坠毁了……',
       yourScore: '你的分数',
+      localBestScore: '本机历史最高分：',
+      globalBestScore: '全局最高分：',
       retry: '再飞一次',
       winTitle: '你抵达了目标星球！',
       letterFrom: '来自创建者的一封信',
@@ -147,6 +149,8 @@
       score: 'Score',
       gameOver: 'Your ship was destroyed…',
       yourScore: 'Your score',
+      localBestScore: 'Local best: ',
+      globalBestScore: 'Global best: ',
       retry: 'Fly Again',
       winTitle: 'You reached the target planet!',
       letterFrom: 'A letter from the creator',
@@ -182,6 +186,22 @@
     A.Storage.set('sm_sens', sens);
     if (game) game.setSensitivity(sens);
   }
+  function localBestKey(difficulty) {
+    return 'sm_best_score_' + (difficulty || 'medium');
+  }
+
+  function readLocalBest(difficulty) {
+    var value = Number(A.Storage.get(localBestKey(difficulty), 0));
+    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+  }
+
+  function saveLocalBest(difficulty, score) {
+    var best = readLocalBest(difficulty);
+    var next = Math.max(best, Math.floor(score || 0));
+    A.Storage.set(localBestKey(difficulty), next);
+    return next;
+  }
+
   function t(key) {
     // NOTE: a translation may legitimately be '' (e.g. zh clearCountSuffix),
     // so check key presence instead of truthiness — '' || fallback would
@@ -381,6 +401,19 @@
             A.Net.postClear(currentConfig.code).catch(function () { /* ignore */ });
           }
           $('finalScore').textContent = String(r.score);
+          $('globalBestScore').textContent = '';
+          var scorePayload = {
+            code: currentConfig.code || '',
+            difficulty: r.difficulty || currentConfig.difficulty || 'medium',
+            score: Math.floor(r.score || 0),
+            duration: Number(r.elapsed || 0),
+            distance: Number(r.distance || 0)
+          };
+          A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
+          A.Net.getBestScore().then(function (best) {
+            var value = best && Number(best.score);
+            $('globalBestScore').textContent = value > 0 ? t('globalBestScore') + String(value) : '';
+          }).catch(function () { $('globalBestScore').textContent = ''; });
           if (currentConfig.trial) {
             // Trial win: open a letter that guides the player to create
             // their own game instead of a plain congratulations screen.
@@ -397,6 +430,8 @@
           cancelAnimationFrame(rafId);
           A.Audio.stopMusic();
           $('overScore').textContent = String(r.score);
+          var localBest = saveLocalBest(r.difficulty || currentConfig.difficulty, r.score);
+          $('overBestScore').textContent = t('localBestScore') + String(localBest);
           showScreen('screen-over');
         }
       }
