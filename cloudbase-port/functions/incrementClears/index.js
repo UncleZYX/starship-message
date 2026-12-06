@@ -12,7 +12,20 @@ console.info('runtime credential presence', {
   apiKeyPresent: Boolean(process.env.CLOUDBASE_APIKEY)
 });
 const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
-const games = app.rdb().from('games');
+const rdb = app.rdb();
+
+async function checkRateLimit(action, fingerprint, limit) {
+  const result = await rdb.rpc('check_rate_limit', {
+    p_key: `${action}:${fingerprint}`,
+    p_limit: limit,
+    p_window_seconds: 60
+  });
+  if (result.error) {
+    console.warn('incrementClears rate limit counter error', { message: result.error.message || result.error.code });
+    return true;
+  }
+  return result.data !== false;
+}
 
 exports.main = async (event, context) => {
   if (!security.isAllowedOrigin(event, context)) {
@@ -27,30 +40,22 @@ exports.main = async (event, context) => {
     return security.reject('not_found');
   }
 
-  if (security.rateLimited('clear-game', fingerprint, 8)) {
+  const allowed = await checkRateLimit('clear-game', fingerprint, 8);
+  if (!allowed) {
     console.warn('incrementClears rate limited', { code });
     return security.reject('rate_limited');
   }
 
-  const existing = await games.select('*').eq('code', code).limit(1);
-  if (existing.error) {
-    console.warn('incrementClears read error', { message: existing.error.message || existing.error.code, code });
+  const result = await rdb.rpc('increment_game_clear', { p_code: code });
+  if (result.error) {
+    console.warn('incrementClears rpc error', { message: result.error.message || result.error.code, code });
     return security.reject('network_error');
   }
 
-  const currentRow = Array.isArray(existing.data) ? existing.data[0] : existing.data;
-  if (!currentRow) {
+  const clears = result.data === null || result.data === undefined ? null : Number(result.data);
+  if (clears === null || Number.isNaN(clears)) {
     return security.reject('not_found');
   }
 
-  const nextClears = Number(currentRow.clears || 0) + 1;
-  const updated = await games.update({ clears: nextClears }).eq('code', code).select('clears').limit(1);
-
-  if (updated.error) {
-    console.warn('incrementClears update error', { message: updated.error.message || updated.error.code, code });
-    return security.reject('clear_failed');
-  }
-
-  const updatedRow = Array.isArray(updated.data) ? updated.data[0] : updated.data;
-  return { ok: true, clears: Number((updatedRow && updatedRow.clears) || nextClears) };
+  return { ok: true, clears };
 };

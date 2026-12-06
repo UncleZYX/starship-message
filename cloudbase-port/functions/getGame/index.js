@@ -12,7 +12,21 @@ console.info('runtime credential presence', {
   apiKeyPresent: Boolean(process.env.CLOUDBASE_APIKEY)
 });
 const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
-const games = app.rdb().from('games');
+const rdb = app.rdb();
+const games = rdb.from('games');
+
+async function checkRateLimit(action, fingerprint, limit) {
+  const result = await rdb.rpc('check_rate_limit', {
+    p_key: `${action}:${fingerprint}`,
+    p_limit: limit,
+    p_window_seconds: 60
+  });
+  if (result.error) {
+    console.warn('getGame rate limit counter error', { message: result.error.message || result.error.code });
+    return true;
+  }
+  return result.data !== false;
+}
 
 exports.main = async (event, context) => {
   if (!security.isAllowedOrigin(event, context)) {
@@ -27,7 +41,8 @@ exports.main = async (event, context) => {
     return security.reject('not_found');
   }
 
-  if (security.rateLimited('get-game', fingerprint, 24)) {
+  const allowed = await checkRateLimit('get-game', fingerprint, 24);
+  if (!allowed) {
     console.warn('getGame rate limited', { code });
     return security.reject('rate_limited');
   }

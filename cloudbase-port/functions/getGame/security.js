@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 const DIFFICULTIES = ['easy', 'medium', 'hard', 'challenge'];
@@ -7,9 +8,6 @@ const ROCKET_TYPES = ['classic', 'cartoon', 'future'];
 const BACKGROUND_TYPES = ['nebula', 'aurora', 'cloud'];
 const PLANET_TYPES = ['earth', 'pink', 'crystal'];
 const MUSIC_STYLES = ['lively', 'romantic', 'epic'];
-
-const RATE_WINDOW_MS = 60 * 1000;
-const rateBuckets = new Map();
 
 function normalizeText(value, maxLength) {
   if (typeof value !== 'string') return '';
@@ -60,7 +58,9 @@ function getAllowedHosts() {
 function isAllowedOrigin(event, context) {
   const headers = getHeaders(event, context);
   const source = headers.origin || headers.referer;
-  if (!source) return true; // CLI / 控制台 / 内部调用通常不带浏览器 Origin
+  // Event Function 平台内部调用和匿名 callFunction 可能不携带浏览器 Origin/Referer；
+  // 匿名调用边界由 OPA 策略控制，这里的域名检查只作为浏览器场景的补充防护。
+  if (!source) return true;
   const host = hostFromUrl(source).toLowerCase();
   if (!host) return false;
   return getAllowedHosts().some((allowed) => host === allowed || host.endsWith('.' + allowed));
@@ -72,23 +72,6 @@ function getFingerprint(event, context) {
   const ip = forwarded || headers['x-real-ip'] || headers.sourceIp || headers.remoteIp || 'anonymous';
   const host = hostFromUrl(headers.referer || headers.origin);
   return `${ip}|${host}`;
-}
-
-function rateLimited(action, fingerprint, limit) {
-  const key = `${action}:${fingerprint}`;
-  const now = Date.now();
-  const entry = rateBuckets.get(key);
-
-  if (!entry || entry.resetAt <= now) {
-    rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    if (rateBuckets.size > 10000) {
-      Array.from(rateBuckets.keys()).slice(0, 500).forEach((oldKey) => rateBuckets.delete(oldKey));
-    }
-    return false;
-  }
-
-  entry.count += 1;
-  return entry.count > limit;
 }
 
 function normalizeGameInput(source) {
@@ -124,7 +107,7 @@ function isValidCode(code) {
 function makeCode() {
   let code = '';
   for (let i = 0; i < 6; i += 1) {
-    code += CODE_ALPHABET.charAt(Math.floor(Math.random() * CODE_ALPHABET.length));
+    code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
   }
   return code;
 }
@@ -157,7 +140,6 @@ module.exports = {
   pickEnum,
   isAllowedOrigin,
   getFingerprint,
-  rateLimited,
   normalizeGameInput,
   validateGameInput,
   normalizeCode,

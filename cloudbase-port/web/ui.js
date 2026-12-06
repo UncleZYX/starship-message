@@ -511,12 +511,15 @@
     }
     $('createForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
+      var submitBtn = document.querySelector('#createForm button[type="submit"]');
+      if (submitBtn && submitBtn.disabled) return;
       var message = $('msgInput').value.trim();
       var recipient = $('recipientInput').value.trim();
       var author = $('authorInput').value.trim();
       var errEl = $('createError');
       if (!message) { errEl.textContent = t('messageRequired'); return; }
       errEl.textContent = '';
+      if (submitBtn) submitBtn.disabled = true;
       A.Net.createGame({
         message: message,
         recipient: recipient,
@@ -536,6 +539,8 @@
         showScreen('screen-code');
       }).catch(function () {
         errEl.textContent = t('createFailed');
+      }).finally(function () {
+        if (submitBtn) submitBtn.disabled = false;
       });
     });
 

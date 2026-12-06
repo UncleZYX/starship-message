@@ -302,9 +302,31 @@
     var app = getCloudBaseApp();
     if (!anonymousSessionPromise) {
       var auth = typeof app.auth === 'function' ? app.auth() : app.auth;
-      anonymousSessionPromise = auth.signInAnonymously();
+      anonymousSessionPromise = auth.signInAnonymously().catch(function (error) {
+        anonymousSessionPromise = null;
+        throw error;
+      });
     }
     return anonymousSessionPromise;
+  }
+
+  function readPendingClears() {
+    var list = Storage.get('sm_pending_clears', []);
+    return Array.isArray(list) ? list.filter(function (code) { return typeof code === 'string' && code; }) : [];
+  }
+
+  function writePendingClears(list) {
+    Storage.set('sm_pending_clears', list);
+  }
+
+  function addPendingClear(code) {
+    var list = readPendingClears();
+    if (list.indexOf(code) < 0) list.push(code);
+    writePendingClears(list);
+  }
+
+  function removePendingClear(code) {
+    writePendingClears(readPendingClears().filter(function (item) { return item !== code; }));
   }
 
   function callCloudFunction(name, data) {
@@ -337,8 +359,19 @@
       });
     },
     postClear: function (code) {
-      return callCloudFunction('incrementClears', { code: code }).then(function (result) {
-        return { clears: result.clears };
+      addPendingClear(code);
+      function callOnce() {
+        return callCloudFunction('incrementClears', { code: code }).then(function (result) {
+          removePendingClear(code);
+          return { clears: result.clears };
+        });
+      }
+      return callOnce().catch(function (firstError) {
+        return new Promise(function (resolve, reject) {
+          setTimeout(function () {
+            callOnce().then(resolve, reject);
+          }, 500);
+        });
       });
     }
   };
