@@ -7,6 +7,7 @@ const DIFFICULTIES = ['easy', 'medium', 'hard', 'challenge'];
 const MAX_SCORE = 100000;
 const MAX_DURATION = 3600;
 const MAX_DISTANCE = 1000000;
+const MAX_HITS = 100;
 const ROCKET_TYPES = ['classic', 'cartoon', 'future'];
 const BACKGROUND_TYPES = ['nebula', 'aurora', 'cloud'];
 const PLANET_TYPES = ['earth', 'pink', 'crystal'];
@@ -152,5 +153,6 @@ module.exports = {
   reject,
   MAX_SCORE,
   MAX_DURATION,
-  MAX_DISTANCE
+  MAX_DISTANCE,
+  MAX_HITS
 };

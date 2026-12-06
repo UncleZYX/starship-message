@@ -407,7 +407,8 @@
             difficulty: r.difficulty || currentConfig.difficulty || 'medium',
             score: Math.floor(r.score || 0),
             duration: Number(r.elapsed || 0),
-            distance: Number(r.distance || 0)
+            distance: Number(r.distance || 0),
+            hits: Number(r.hits || 0)
           };
           A.Net.postScore(scorePayload).catch(function () { /* ignore */ });
           A.Net.getBestScore().then(function (best) {

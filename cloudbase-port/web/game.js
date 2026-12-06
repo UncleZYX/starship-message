@@ -182,6 +182,7 @@
     var score = 0;
     var dodged = 0;
     var bonus = 0;
+    var hitCount = 0;
     var shipDistance = 0;
     var spawned = 0;    // meteors spawned (debug stats)
     var spawnedBig = 0; // big meteors spawned (debug stats)
@@ -507,6 +508,7 @@
 
     function hitMeteor(m) {
       lives -= 1;
+      hitCount += 1;
       invulnUntil = elapsed + INVULN_SECONDS;
       shake = 0.35;
       burst(ship.x, ship.y, '#ffb347');
@@ -516,7 +518,7 @@
         state = 'over';
         burst(ship.x, ship.y, '#ff6b6b');
         score = computeScore();
-        if (cb.onGameOver) cb.onGameOver({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName });
+        if (cb.onGameOver) cb.onGameOver({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName, hits: hitCount });
       }
     }
 
@@ -527,6 +529,7 @@
       score = 0;
       dodged = 0;
       bonus = 0;
+      hitCount = 0;
       shipDistance = 0;
       spawned = 0;
       spawnedBig = 0;
@@ -659,7 +662,7 @@
       var timeComponent = Math.min(elapsed / GAME_DURATION, 1) * 1000;
       var distanceComponent = Math.min(shipDistance / (cfg.shipSpeed * GAME_DURATION), 1) * 1000;
       var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
-      return Math.max(0, Math.floor(baseScore * (cfg.scoreMultiplier || 1) + bonus));
+      return Math.max(0, Math.floor(baseScore * (cfg.scoreMultiplier || 1) + bonus - hitCount));
     }
 
     function updateParticles(dt) {
@@ -869,7 +872,7 @@
         state = 'won';
         score = computeScore();
         emitHud();
-        if (cb.onWin) cb.onWin({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName });
+        if (cb.onWin) cb.onWin({ score: score, dodged: dodged, elapsed: elapsed, distance: Math.round(shipDistance), difficulty: difficultyName, hits: hitCount });
       }
     }
 
