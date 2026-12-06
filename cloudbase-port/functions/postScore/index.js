@@ -8,6 +8,8 @@ const REGION = 'ap-shanghai';
 process.env.TENCENTCLOUD_REGION = REGION;
 const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
 const scoreTable = app.rdb().from('score_records');
+const bestTable = app.rdb().from('score_best_summary');
+const ALL_SCOPE = 'ALL';
 
 function normalizeScoreInput(event) {
   const difficulty = security.pickEnum(event && event.difficulty, security.DIFFICULTIES, 'medium');
@@ -19,15 +21,39 @@ function normalizeScoreInput(event) {
   return { code, difficulty, score, duration, distance, hits };
 }
 
-async function queryBestScore(code) {
-  let query = scoreTable.select('score');
-  if (code) query = query.eq('code', code);
-  const { data, error } = await query.order('score', { ascending: false }).limit(1);
-  if (error) throw error;
-  const rows = Array.isArray(data) ? data : (data ? [data] : []);
-  const row = rows[0];
+function summaryRow(row) {
   if (!row || row.score === null || row.score === undefined) return null;
   return { score: Number(row.score || 0) };
+}
+
+async function readSummary(scopeKey) {
+  const { data, error } = await bestTable.select('score').eq('scope_key', scopeKey).limit(1);
+  if (error) throw error;
+  const rows = Array.isArray(data) ? data : (data ? [data] : []);
+  return summaryRow(rows[0]);
+}
+
+async function refreshSummary(scopeKey, record, recordId) {
+  const existing = await readSummary(scopeKey);
+  const shouldInsert = !existing;
+  const shouldUpdate = existing && record.score > existing.score;
+  if (!shouldInsert && !shouldUpdate) return existing;
+
+  const row = {
+    scope_key: scopeKey,
+    score: record.score,
+    difficulty: record.difficulty,
+    code: record.code,
+    record_id: recordId,
+    updated_at: new Date().toISOString()
+  };
+
+  const { data, error } = shouldInsert
+    ? await bestTable.insert(row)
+    : await bestTable.update(row).eq('scope_key', scopeKey);
+
+  if (error) throw error;
+  return summaryRow(row);
 }
 
 exports.main = async (event, context) => {
@@ -59,12 +85,14 @@ exports.main = async (event, context) => {
   const row = Array.isArray(data) ? data[0] : data;
   const id = row && row.id !== null && row.id !== undefined ? Number(row.id) : null;
 
-  let best = null;
+  let codeBest = null;
+  let globalBest = null;
   try {
-    best = await queryBestScore(record.code);
-  } catch (queryError) {
-    console.warn('postScore best-score query error', { message: queryError.message || queryError.code, code: record.code });
+    codeBest = await refreshSummary(record.code, record, id);
+    globalBest = await refreshSummary(ALL_SCOPE, record, id);
+  } catch (summaryError) {
+    console.warn('postScore summary update error', { message: summaryError.message || summaryError.code, code: record.code });
   }
 
-  return { ok: true, id: id || null, score: record.score, best };
+  return { ok: true, id: id || null, score: record.score, best: codeBest, globalBest };
 };

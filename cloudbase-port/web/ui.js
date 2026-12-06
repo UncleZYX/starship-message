@@ -398,7 +398,7 @@
               hits: Number(r.hits || 0)
             };
             A.Net.postScore(scorePayload).then(function (result) {
-              var value = result.best && Number(result.best.score);
+              var value = result.globalBest && Number(result.globalBest.score);
               $('globalBestScore').textContent = value > 0 ? t('globalBestScore') + String(value) : '';
             }).catch(function () { $('globalBestScore').textContent = ''; });
           }
