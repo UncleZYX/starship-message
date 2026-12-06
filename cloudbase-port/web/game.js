@@ -662,7 +662,9 @@
       var timeComponent = Math.min(elapsed / GAME_DURATION, 1) * 1000;
       var distanceComponent = Math.min(shipDistance / (cfg.shipSpeed * GAME_DURATION), 1) * 1000;
       var baseScore = TIME_WEIGHT * timeComponent + DISTANCE_WEIGHT * distanceComponent;
-      return Math.max(0, Math.floor(baseScore * (cfg.scoreMultiplier || 1) + bonus - hitCount));
+      var scoreAfterBonus = baseScore * (cfg.scoreMultiplier || 1) + bonus;
+      var hitPenalty = Math.pow(0.9, hitCount);
+      return Math.max(0, Math.floor(scoreAfterBonus * hitPenalty));
     }
 
     function updateParticles(dt) {
