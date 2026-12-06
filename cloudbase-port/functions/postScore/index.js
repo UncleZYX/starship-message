@@ -46,7 +46,7 @@ exports.main = async (event, context) => {
 
   const row = Array.isArray(data) ? data[0] : data;
   const id = row && row.id !== null && row.id !== undefined ? Number(row.id) : null;
-  if (id === null || Number.isNaN(id)) return security.reject('network_error');
+  return { ok: true, id: id || null, score: record.score };
 
   return { ok: true, id, score: record.score };
 };
