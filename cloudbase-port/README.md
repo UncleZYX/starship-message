@@ -1,6 +1,6 @@
-# CloudBase 移植版：星语飞船
+# 星语飞船 · Starship Message
 
-本目录是 `starship-message` 小游戏的 CloudBase PostgreSQL 移植副本。仓库根目录的原始 Supabase 版本和 GitHub Pages 链接保持不动；CloudBase 前端、云函数、迁移 SQL 和配置都放在本目录内。
+仓库当前只保留 CloudBase PostgreSQL 这一套前端、云函数、迁移 SQL 和配置；旧 Supabase 版本文件已收拢删除，不再在仓库根目录维护第二套前端副本。
 
 ## 当前状态
 
@@ -12,7 +12,7 @@
 
   https://doubao-base01-d5gnw3pljae742898-1551886799.tcloudbaseapp.com/starship-cloudbase/
 
-- 原始 GitHub Pages 地址未改动：
+- GitHub Pages 地址（iframe 包装 CloudBase 托管前端）：
 
   https://unclezyx.github.io/starship-message/
 
