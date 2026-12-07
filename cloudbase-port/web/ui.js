@@ -13,6 +13,7 @@
   var A = window.StarshipAdapters;
   var LOGICAL_W = 420;
   var LOGICAL_H = 640;
+  var motionPreference = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------------- i18n ---------------- */
   var I18N = {
@@ -312,6 +313,7 @@
     $('scoreVal').textContent = String(h.score);
     $('progressFill').style.width = Math.min(100, h.progress) + '%';
     $('progressPct').textContent = Math.floor(Math.min(100, h.progress)) + '%';
+    $('screen-play').classList.toggle('has-arrived', h.progress >= 100);
     // Countdown next to the progress bar: the goal is surviving the
     // clock, not steering the ship onto the planet.
     var rem = $('remainVal');
@@ -374,6 +376,7 @@
       backgroundType: currentConfig.backgroundType || 'nebula',
       planetType: currentConfig.planetType || 'earth',
       assistMode: currentConfig.assistMode === true,
+      reducedMotion: function () { return motionPreference && motionPreference.matches; },
       callbacks: {
         onHud: updateHud,
         onHit: function () { A.Audio.sfx('hit'); },
