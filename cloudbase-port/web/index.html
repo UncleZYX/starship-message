@@ -293,11 +293,6 @@
     <button id="goEnterBtn" class="btn secondary" type="button" data-i18n="enterCode">输入邀请码</button>
     <div class="card home-controls">
       <p class="hint" data-i18n="howTo">按住屏幕任意位置拖动虚拟摇杆，飞船跟着你的手指走；或用方向键 / WASD 移动，躲开陨石！</p>
-      <div class="sens-row">
-        <label for="sensSlider" data-i18n="sensLabel">摇杆灵敏度</label>
-        <input id="sensSlider" type="range" min="0" max="100" value="50">
-        <span id="sensValue" class="mono">50</span>
-      </div>
     </div>
   </section>
 
@@ -374,6 +369,11 @@
       <p class="hint" data-i18n="codeLengthHint">邀请码为 6 位字符。没有邀请码？输入 0000 可直接选难度试玩。</p>
       <p class="hint" id="clearCountHint" style="display:none"></p>
       <p class="hint" id="letterHookHint" style="display:none"></p>
+      <div class="sens-row">
+        <label for="sensSlider" data-i18n="sensLabel">摇杆灵敏度</label>
+        <input id="sensSlider" type="range" min="0" max="100" value="50">
+        <span id="sensValue" class="mono">50</span>
+      </div>
       <div class="error" id="enterError"></div>
       <button class="btn" type="submit" id="enterBtn">确认</button>
       <button class="btn secondary small" type="button" data-back data-i18n="backHome">返回首页</button>
@@ -385,6 +385,11 @@
     <h2 data-i18n="trialTitle">选择难度试玩</h2>
     <div class="card">
       <p class="hint" data-i18n="trialHint">试玩模式：通关后没有信件，想写信就创建一个自己的游戏吧。</p>
+      <div class="sens-row">
+        <label for="sensSliderTrial" data-i18n="sensLabel">摇杆灵敏度</label>
+        <input id="sensSliderTrial" type="range" min="0" max="100" value="50">
+        <span id="sensValueTrial" class="mono">50</span>
+      </div>
       <button class="btn trial-diff" type="button" data-diff="easy" data-i18n="easy">简单</button>
       <button class="btn trial-diff" type="button" data-diff="medium" data-i18n="medium">中等</button>
       <button class="btn trial-diff" type="button" data-diff="hard" data-i18n="hard">困难</button>
