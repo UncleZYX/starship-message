@@ -260,6 +260,7 @@
   var dragging = false;
   var pendingConfig = null; // config loaded by code, waiting for the player to tap 开始游戏
   var pendingCodeRequest = null; // in-flight getGame promise, prevents duplicate code loads
+  var cachedCodeBest = null; // best score for the loaded invite code, cached before the round starts
   var custom = { rocket: 'classic', background: 'nebula', planet: 'earth' };
   var assistMode = false;
 
@@ -298,6 +299,7 @@
       el.style.display = 'none';
     }
     pendingConfig = null;
+    cachedCodeBest = null;
     updateEnterBtn();
   }
 
@@ -430,9 +432,14 @@
             };
             $('overBestScore').textContent = t('bestScoreLoading');
             A.Net.postScore(scorePayload).then(function (result) {
+              var fallback = cachedCodeBest && Number(cachedCodeBest.score);
               var value = result.best && Number(result.best.score);
+              if (!value && fallback) value = fallback;
               $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : t('localBestScore') + '—';
-            }).catch(function () { $('overBestScore').textContent = t('localBestScore') + '—'; });
+            }).catch(function () {
+              var fallback = cachedCodeBest && Number(cachedCodeBest.score);
+              $('overBestScore').textContent = fallback > 0 ? t('localBestScore') + String(fallback) : t('localBestScore') + '—';
+            });
           }
           showScreen('screen-over');
         }
@@ -470,6 +477,10 @@
     if (btn) btn.disabled = true;
     pendingCodeRequest = A.Net.getGame(code).then(function (cfg) {
       cfg.code = code;
+      // Cache this code's stored best before the round starts so the
+      // failure page can render it even if the score submission cannot
+      // return an up-to-date summary.
+      cachedCodeBest = cfg.best && Number(cfg.best.score) > 0 ? cfg.best : null;
       // Show the enter-page info (clear count, letter hook) and wait
       // for the player to tap 开始游戏 to set off.
       pendingConfig = cfg;

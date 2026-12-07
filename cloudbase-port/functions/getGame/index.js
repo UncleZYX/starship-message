@@ -14,6 +14,22 @@ console.info('runtime credential presence', {
 const app = cloudbase.init({ env: ENV_ID, region: REGION, accessKey: process.env.CLOUDBASE_APIKEY || undefined });
 const rdb = app.rdb();
 const games = rdb.from('games');
+const bestTable = rdb.from('score_best_summary');
+
+function summaryRow(row) {
+  if (!row || row.score === null || row.score === undefined) return null;
+  return { score: Number(row.score || 0) };
+}
+
+async function readCodeBest(code) {
+  const { data, error } = await bestTable.select('score').eq('scope_key', code).limit(1);
+  if (error) {
+    console.warn('getGame best summary query error', { message: error.message || error.code, code });
+    return null;
+  }
+  const rows = Array.isArray(data) ? data : (data ? [data] : []);
+  return summaryRow(rows[0]);
+}
 
 async function checkRateLimit(action, fingerprint, limit) {
   const result = await rdb.rpc('check_rate_limit', {
@@ -60,6 +76,8 @@ exports.main = async (event, context) => {
   if (!game) {
     return security.reject('not_found');
   }
+
+  game.best = await readCodeBest(code);
 
   return { ok: true, game };
 };
