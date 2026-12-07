@@ -185,7 +185,14 @@
   }
   function applySens(v) {
     sens = clampSens(v);
-    $('sensValue').textContent = String(sens);
+    var controls = [
+      { slider: $('sensSlider'), value: $('sensValue') },
+      { slider: $('sensSliderTrial'), value: $('sensValueTrial') }
+    ];
+    controls.forEach(function (pair) {
+      if (pair.slider) pair.slider.value = String(sens);
+      if (pair.value) pair.value.textContent = String(sens);
+    });
     A.Storage.set('sm_sens', sens);
     if (game) game.setSensitivity(sens);
   }
@@ -510,13 +517,14 @@
       applyLang();
       A.Audio.sfx('click');
     });
-    // Joystick sensitivity slider (home screen, 0-100).
-    // NOTE: never write back to the slider's own value inside the
-    // input handler — on iOS that fights the drag and the number
-    // freezes when sliding fast. Only the display span is updated
-    // live; the slider's position is set once here, at load.
-    $('sensSlider').addEventListener('input', function () { applySens(this.value); });
-    $('sensSlider').value = String(sens);
+    // Joystick sensitivity slider on the invite-code and trial screens.
+    var sensControls = [
+      { slider: $('sensSlider') },
+      { slider: $('sensSliderTrial') }
+    ];
+    sensControls.forEach(function (pair) {
+      if (pair.slider) pair.slider.addEventListener('input', function () { applySens(this.value); });
+    });
     applySens(sens);
     $('musicBtn').addEventListener('click', function () {
       A.Audio.setMuted(!A.Audio.isMuted());
