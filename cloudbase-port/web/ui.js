@@ -449,6 +449,7 @@
 
   function enterGame(cfg) {
     currentConfig = cfg;
+    if (cfg && cfg.best) cachedCodeBest = cfg.best;
     startGame();
   }
 
@@ -646,7 +647,8 @@
       // same code + tap again = set off.
       if (pendingConfig && clean === pendingConfig.code) {
         var cfg = pendingConfig;
-        hideEnterInfo();
+        pendingConfig = null;
+        updateEnterBtn();
         enterGame(cfg);
         return;
       }
