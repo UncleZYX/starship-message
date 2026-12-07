@@ -430,16 +430,9 @@
               distance: Number(r.distance || 0),
               hits: Number(r.hits || 0)
             };
-            $('overBestScore').textContent = t('bestScoreLoading');
-            A.Net.postScore(scorePayload).then(function (result) {
-              var fallback = cachedCodeBest && Number(cachedCodeBest.score);
-              var value = result.best && Number(result.best.score);
-              if (!value && fallback) value = fallback;
-              $('overBestScore').textContent = value > 0 ? t('localBestScore') + String(value) : t('localBestScore') + '—';
-            }).catch(function () {
-              var fallback = cachedCodeBest && Number(cachedCodeBest.score);
-              $('overBestScore').textContent = fallback > 0 ? t('localBestScore') + String(fallback) : t('localBestScore') + '—';
-            });
+            var cachedScore = cachedCodeBest && Number(cachedCodeBest.score);
+            $('overBestScore').textContent = cachedScore > 0 ? t('localBestScore') + String(cachedScore) : t('localBestScore') + '—';
+            A.Net.postScore(scorePayload).catch(function () {});
           }
           showScreen('screen-over');
         }
