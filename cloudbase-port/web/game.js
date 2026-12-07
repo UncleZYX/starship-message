@@ -103,15 +103,16 @@
   var BG_TYPES = ['nebula', 'aurora', 'cloud'];
   var PLANET_TYPES = ['earth', 'pink', 'crystal'];
   var BG_PALETTES = {
-    nebula: { stops: [[0, '#1b1040'], [0.55, '#2a1a5e'], [1, '#0d2b4d']], starAlpha: 1 },
-    aurora: { stops: [[0, '#041a24'], [0.55, '#0a2e3a'], [1, '#071a2e']], starAlpha: 0.9 },
-    cloud:  { stops: [[0, '#3d2b5e'], [0.55, '#7a4a7e'], [1, '#c97a8a']], starAlpha: 0.55 }
+    nebula: { stops: [[0, '#10162d'], [0.55, '#151733'], [1, '#081b2c']], starAlpha: 1 },
+    aurora: { stops: [[0, '#071525'], [0.55, '#0e2935'], [1, '#0b1a35']], starAlpha: 0.9 },
+    cloud:  { stops: [[0, '#211a3b'], [0.55, '#442c51'], [1, '#663b59']], starAlpha: 0.55 }
   };
   var PLANET_PALETTES = {
-    earth:   { c0: '#b8f3c8', c1: '#4ecb7d', c2: '#1d8a4c', patch: '#14663a', ring: 'rgba(255,214,120,0.9)', flag: '#ffd678', halo: '190,255,210' },
-    pink:    { c0: '#ffd6ec', c1: '#ff8fc0', c2: '#c94f8d', patch: '#a63a72', ring: 'rgba(255,230,240,0.9)', flag: '#ffb3d9', halo: '255,180,220' },
-    crystal: { c0: '#eaf7ff', c1: '#a8d4f0', c2: '#5f9fd0', patch: '#3f7fb8', ring: 'rgba(210,235,255,0.9)', flag: '#cfe9ff', halo: '190,225,255' }
+    earth:   { c0: '#9af0e8', c1: '#267eae', c2: '#193563', patch: '#90e6b4', ring: 'rgba(220,245,222,0.82)', flag: '#ffd678', halo: '118,225,255' },
+    pink:    { c0: '#ffe2dc', c1: '#d980b2', c2: '#5a326e', patch: '#ffd6df', ring: 'rgba(255,223,235,0.82)', flag: '#ffb3d9', halo: '255,180,220' },
+    crystal: { c0: '#e9fdff', c1: '#649cd4', c2: '#2a407a', patch: '#aee8f6', ring: 'rgba(204,239,255,0.82)', flag: '#cfe9ff', halo: '165,218,255' }
   };
+  var STAR_INKS = ['#c0cee9', '#b5e6f4', '#fff1da'];
 
   function rand(min, max) { return min + Math.random() * (max - min); }
   function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -170,6 +171,7 @@
     var cfg = DIFFICULTY[difficultyName];
     var lang = opts.lang === 'en' ? 'en' : 'zh';
     var cb = opts.callbacks || {};
+    var reduceMotion = typeof opts.reducedMotion === 'function' ? opts.reducedMotion : null;
     // Custom looks (v4), unknown values fall back to the classic look.
     var rocketType = ROCKET_TYPES.indexOf(opts.rocketType) >= 0 ? opts.rocketType : 'classic';
     var backgroundType = BG_TYPES.indexOf(opts.backgroundType) >= 0 ? opts.backgroundType : 'nebula';
@@ -240,6 +242,9 @@
             r: rand(starSizes[l][0], starSizes[l][1]),
             tw: rand(0, Math.PI * 2)
           });
+          var star = layer.stars[i];
+          star.baseX = star.x;
+          star.baseY = star.y;
         }
       }
     }
@@ -258,10 +263,10 @@
     ];
     // Dreamy clouds (cloud background): big soft pastel blobs.
     var clouds = [
-      { x: 90, y: 110, rx: 120, ry: 46, color: '#ffb3d9', speed: 5 },
-      { x: 320, y: 260, rx: 130, ry: 52, color: '#c9b3ff', speed: 7 },
-      { x: 170, y: 430, rx: 110, ry: 44, color: '#ffd9a0', speed: 6 },
-      { x: 350, y: 560, rx: 120, ry: 48, color: '#a0d8ff', speed: 5 }
+      { x: 90, y: 110, rx: 120, ry: 46, color: '255,179,217', speed: 5 },
+      { x: 320, y: 260, rx: 130, ry: 52, color: '201,179,255', speed: 7 },
+      { x: 170, y: 430, rx: 110, ry: 44, color: '255,217,160', speed: 6 },
+      { x: 350, y: 560, rx: 120, ry: 48, color: '160,216,255', speed: 5 }
     ];
 
     function emitHud() {
@@ -891,13 +896,59 @@
     }
 
     /* ---------------- drawing ---------------- */
-    function drawBackground(ctx) {
+    var paintContext = null;
+    var paint;
+
+    function stops(gradient, colors) {
+      for (var index = 0; index < colors.length; index += 2) gradient.addColorStop(colors[index], colors[index + 1]);
+      return gradient;
+    }
+
+    function glow(ctx, inner, outer, color, alpha) {
+      return stops(ctx.createRadialGradient(0, 0, inner, 0, 0, outer), [
+        0, 'rgba(' + color + ',' + alpha + ')', 1, 'rgba(' + color + ',0)'
+      ]);
+    }
+
+    function makePaint(ctx) {
+      var palette = BG_PALETTES[backgroundType];
+      var planet = PLANET_PALETTES[planetType];
+      var sky = ctx.createLinearGradient(0, 0, W * 0.35, H);
+      for (var index = 0; index < palette.stops.length; index++) sky.addColorStop(palette.stops[index][0], palette.stops[index][1]);
+      var wisps = backgroundType === 'cloud' ? clouds : nebulae;
+      return {
+        sky: sky,
+        wisps: wisps.map(function (wisp) { return glow(ctx, 0, 1, wisp.color, backgroundType === 'cloud' ? 0.27 : 0.23); }),
+        horizon: glow(ctx, 1, 1.28, planet.halo, 0.28),
+        beacon: glow(ctx, 0.4, 1, planet.halo, 0.68),
+        planet: stops(ctx.createRadialGradient(-0.48, -0.52, 0.06, 0.14, 0.13, 1.18), [0, planet.c0, 0.52, planet.c1, 1, planet.c2]),
+        terminator: stops(ctx.createLinearGradient(-0.74, -0.6, 0.82, 0.82), [0, 'rgba(9,19,48,0)', 0.46, 'rgba(9,19,48,0)', 1, 'rgba(9,19,48,0.64)']),
+        comet: stops(ctx.createLinearGradient(-90, -43, 0, 0), [0, 'rgba(132,193,252,0)', 0.75, 'rgba(137,221,255,0.38)', 1, '#e3faff']),
+        warmFlame: stops(ctx.createLinearGradient(0, 0, 0, 1), [0, '#fff8d8', 0.26, '#ffdb8b', 0.6, '#ef8a65', 1, 'rgba(226,90,114,0)']),
+        coolFlame: stops(ctx.createLinearGradient(0, 0, 0, 1), [0, '#f3ffff', 0.26, '#acfff2', 0.6, '#54c9f0', 1, 'rgba(102,106,246,0)']),
+        classicHull: stops(ctx.createLinearGradient(-14, -20, 15, 7), [0, '#fff9ef', 0.46, '#e4effb', 0.81, '#94b8d8', 1, '#567ea9']),
+        classicFin: stops(ctx.createLinearGradient(0, 5, 0, 18), [0, '#ffa398', 0.62, '#e47785', 1, '#8e405b']),
+        window: stops(ctx.createRadialGradient(-3, -10, 0, 0, -6, 10), [0, '#daffff', 0.4, '#76d4e5', 1, '#2f568e']),
+        cartoonHull: stops(ctx.createRadialGradient(-6, -13, 1, 0, 1, 22), [0, '#fff1be', 0.46, '#ffcf7d', 0.78, '#ef975d', 1, '#b85d52']),
+        futureHull: stops(ctx.createLinearGradient(-10, -10, 10, 8), [0, '#9db9e4', 0.36, '#4d6c98', 0.6, '#334c76', 1, '#182842']),
+        meteor: {
+          rock: stops(ctx.createLinearGradient(-0.8, -0.8, 0.84, 0.88), [0, '#f0cb9c', 0.47, '#bb916d', 1, '#61435a']),
+          fire: stops(ctx.createLinearGradient(-0.8, -0.8, 0.84, 0.88), [0, '#ffd29e', 0.45, '#e67350', 1, '#7b304b']),
+          ice: stops(ctx.createLinearGradient(-0.8, -0.8, 0.84, 0.88), [0, '#e6fcff', 0.48, '#a3ddf5', 1, '#4b77ad'])
+        },
+        fireHalo: glow(ctx, 0.4, 1.5, '255,139,79', 0.38),
+        heartHalo: glow(ctx, 4, 34, '255,150,180', 0.55),
+        boltHalo: glow(ctx, 4, 34, '255,214,60', 0.55),
+        missileHalo: glow(ctx, 2, 14, '255,210,60', 0.5),
+        missileHull: stops(ctx.createLinearGradient(0, -9, 0, 7), [0, '#ffffff', 1, '#ffb347']),
+        hit: stops(ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.6), [0, 'rgba(255,102,118,0)', 1, 'rgba(255,102,118,0.52)']),
+        pickup: stops(ctx.createRadialGradient(W / 2, H / 2, H * 0.21, W / 2, H / 2, H * 0.6), [0, 'rgba(255,241,187,0)', 1, 'rgba(255,241,187,0.46)'])
+      };
+    }
+
+    function drawBackground(ctx, reduced) {
       var pal = BG_PALETTES[backgroundType];
-      var g = ctx.createLinearGradient(0, 0, 0, H);
-      for (var s = 0; s < pal.stops.length; s++) {
-        g.addColorStop(pal.stops[s][0], pal.stops[s][1]);
-      }
-      ctx.fillStyle = g;
+      ctx.fillStyle = paint.sky;
       ctx.fillRect(0, 0, W, H);
       if (backgroundType === 'aurora') {
         // Aurora ribbons: slow wavy translucent bands.
@@ -908,101 +959,129 @@
           ctx.lineCap = 'round';
           ctx.beginPath();
           for (var x = -20; x <= W + 20; x += 20) {
-            var y = rb.y + Math.sin(x * 0.02 + rb.phase + elapsed * 0.4) * rb.amp;
+            var y = (reduced ? H * (0.22 + n * 0.25) : rb.y) + Math.sin(x * 0.02 + rb.phase + (reduced ? 0 : elapsed * 0.4)) * rb.amp;
             if (x === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
           }
           ctx.stroke();
+          ctx.lineWidth = 13;
+          ctx.stroke();
+          ctx.lineWidth = 2;
+          ctx.stroke();
         }
-      } else if (backgroundType === 'cloud') {
-        // Dreamy clouds: big soft pastel blobs.
-        for (var c = 0; c < clouds.length; c++) {
-          var cl = clouds[c];
-          ctx.globalAlpha = 0.14;
-          ctx.fillStyle = cl.color;
-          ctx.beginPath();
-          ctx.ellipse(cl.x, cl.y, cl.rx, cl.ry, 0.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
       } else {
-        // Nebulae: soft distant clouds.
-        for (var n2 = 0; n2 < nebulae.length; n2++) {
-          var nb = nebulae[n2];
-          ctx.globalAlpha = 0.10;
-          ctx.fillStyle = 'rgb(' + nb.color + ')';
-          ctx.beginPath();
-          ctx.ellipse(nb.x, nb.y, nb.rx, nb.ry, 0.3, 0, Math.PI * 2);
-          ctx.fill();
+        var wisps = backgroundType === 'cloud' ? clouds : nebulae;
+        for (var index = 0; index < wisps.length; index++) {
+          var wisp = wisps[index];
+          ctx.save();
+          ctx.translate(reduced ? W * (index % 2 ? 0.78 : 0.26) : wisp.x, reduced ? H * (index + 0.5) / wisps.length : wisp.y);
+          ctx.rotate(-0.43);
+          ctx.scale(wisp.rx * 1.9, wisp.ry * 1.65);
+          ctx.fillStyle = paint.wisps[index];
+          ctx.fillRect(-1, -1, 2, 2);
+          ctx.restore();
         }
       }
       // Parallax stars.
       for (var l = 0; l < starLayers.length; l++) {
         var layer = starLayers[l];
+        ctx.fillStyle = STAR_INKS[l];
         for (var i = 0; i < layer.stars.length; i++) {
           var s2 = layer.stars[i];
-          var a = (0.35 + 0.65 * Math.abs(Math.sin(elapsed * 1.5 + s2.tw))) * layer.alpha * pal.starAlpha;
+          var a = (reduced ? 0.65 : 0.35 + 0.65 * Math.abs(Math.sin(elapsed * 1.5 + s2.tw))) * layer.alpha * pal.starAlpha;
+          var starX = reduced ? s2.baseX : s2.x;
+          var starY = reduced ? s2.baseY : s2.y;
           ctx.globalAlpha = a;
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(s2.x, s2.y, s2.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (l === 0) {
+            ctx.fillRect(starX - s2.r / 2, starY - s2.r / 2, s2.r, s2.r);
+          } else {
+            ctx.beginPath();
+            ctx.arc(starX, starY, s2.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (l === 2 && i % 6 === 0) {
+            ctx.globalAlpha = a * 0.53;
+            drawGlint(ctx, starX, starY, s2.r * 2.7);
+          }
         }
       }
       ctx.globalAlpha = 1;
+      if (!reduced) drawComet(ctx);
     }
 
-    function drawPlanet(ctx) {
-      var geo = planetGeom();
+    function drawGlint(ctx, x, y, size) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x + size * 0.2, y - size * 0.2);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x + size * 0.2, y + size * 0.2);
+      ctx.lineTo(x, y + size);
+      ctx.lineTo(x - size * 0.2, y + size * 0.2);
+      ctx.lineTo(x - size, y);
+      ctx.lineTo(x - size * 0.2, y - size * 0.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawComet(ctx) {
+      var cycle = Math.floor((elapsed + 4) / 8);
+      var streak = ((elapsed + 4) % 8) / 0.85;
+      if (streak > 1) return;
+      ctx.save();
+      ctx.translate(W * (0.12 + 0.64 * streak), H * (0.14 + (cycle % 3) * 0.15) + W * 0.31 * streak);
+      ctx.globalAlpha = Math.sin(streak * Math.PI) * 0.84;
+      ctx.fillStyle = paint.comet;
+      ctx.beginPath();
+      ctx.moveTo(-90, -43); ctx.lineTo(0, -1.4); ctx.lineTo(1.4, 0.7); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#dff9ff';
+      drawGlint(ctx, 0, 0, 2.8);
+      ctx.restore();
+    }
+
+    function drawPlanet(ctx, geo, reduced) {
       var px = geo.x, py = geo.y, r = geo.r;
       var ppal = PLANET_PALETTES[planetType];
-      // Soft glow so the far-away planet reads as a tiny light, plus a
-      // wider haze so it feels distant — scenery, not something to
-      // fly into. The glow fades as the planet grows into the horizon.
-      var haloA = 0.65 * (1 - clamp(r / 120, 0, 1)) * (1 - geo.ground);
-      if (haloA > 0.01) {
-        var halo = ctx.createRadialGradient(px, py, r * 0.4, px, py, r * 3 + 18);
-        halo.addColorStop(0, 'rgba(' + ppal.halo + ', ' + haloA + ')');
-        halo.addColorStop(1, 'rgba(' + ppal.halo + ', 0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(px, py, r * 3 + 18, 0, Math.PI * 2);
-        ctx.fill();
-        var wisp = ctx.createRadialGradient(px, py, r, px, py, r * 4.5 + 26);
-        wisp.addColorStop(0, 'rgba(' + ppal.halo + ', ' + (haloA * 0.35) + ')');
-        wisp.addColorStop(1, 'rgba(' + ppal.halo + ', 0)');
-        ctx.fillStyle = wisp;
-        ctx.beginPath();
-        ctx.arc(px, py, r * 4.5 + 26, 0, Math.PI * 2);
-        ctx.fill();
+      ctx.save();
+      ctx.translate(px, py);
+      if (r < 32) {
+        var beacon = r * 3 + 18;
+        ctx.save();
+        ctx.scale(beacon, beacon);
+        ctx.globalAlpha = 1 - r / 32;
+        ctx.fillStyle = paint.beacon;
+        ctx.fillRect(-1, -1, 2, 2);
+        ctx.restore();
       }
-      var g = ctx.createRadialGradient(px - r * 0.3, py - r * 0.3, r * 0.1, px, py, r);
-      g.addColorStop(0, ppal.c0);
-      g.addColorStop(0.5, ppal.c1);
-      g.addColorStop(1, ppal.c2);
-      ctx.fillStyle = g;
+      ctx.scale(r, r);
+      ctx.fillStyle = paint.horizon;
+      ctx.fillRect(-1.28, -1.28, 2.56, 2.56);
+      if (geo.ring > 0.02) drawPlanetRing(ctx, geo, ppal, false);
       ctx.beginPath();
-      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fillStyle = paint.planet;
       ctx.fill();
-      // Crystal facets + sparkles on the ice-crystal planet.
-      if (planetType === 'crystal' && r > 18) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(px - r * 0.5, py - r * 0.2);
-        ctx.lineTo(px, py - r * 0.7);
-        ctx.lineTo(px + r * 0.5, py - r * 0.1);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(px - r * 0.4, py + r * 0.4);
-        ctx.lineTo(px + r * 0.2, py + r * 0.55);
-        ctx.stroke();
-        var tw2 = 0.5 + 0.5 * Math.sin(elapsed * 3);
-        ctx.globalAlpha = tw2;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(px - r * 0.3, py - r * 0.35, 2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(px + r * 0.35, py + r * 0.1, 1.6, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
+      ctx.save();
+      ctx.clip();
+      if (r > 18 && geo.ground < 1) {
+        ctx.globalAlpha = (1 - geo.ground) * clamp((r - 18) / 22, 0, 1);
+        drawPlanetSurface(ctx, ppal);
       }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = paint.terminator;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+      ctx.strokeStyle = ppal.ring;
+      ctx.globalAlpha = 0.59;
+      ctx.lineWidth = Math.min(0.11, 1.65 / r);
+      ctx.beginPath(); ctx.arc(0, 0, 1, Math.PI * 0.98, Math.PI * 1.88); ctx.stroke();
+      if (planetType === 'crystal' && r > 18 && geo.ground < 0.7) {
+        ctx.globalAlpha = (1 - geo.ground) * (reduced ? 0.65 : 0.52 + 0.34 * Math.sin(elapsed * 3));
+        ctx.fillStyle = '#f3ffff';
+        drawGlint(ctx, -0.3, -0.35, Math.min(0.08, 4 / r));
+        drawGlint(ctx, 0.35, 0.1, Math.min(0.07, 3 / r));
+      }
+      if (geo.ring > 0.02) drawPlanetRing(ctx, geo, ppal, true);
+      ctx.restore();
       // Ground patches, visible as the planet fills the bottom of the screen.
       if (geo.ground > 0) {
         ctx.globalAlpha = 0.22 * geo.ground;
@@ -1010,16 +1089,6 @@
         ctx.beginPath(); ctx.ellipse(px - 110, py - r + 46, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(px + 120, py - r + 70, 60, 18, 0, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(px + 10, py - r + 96, 34, 10, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
-      }
-      // Ring + flag fade away as we land.
-      if (geo.ring > 0.02) {
-        ctx.globalAlpha = geo.ring;
-        ctx.strokeStyle = ppal.ring;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(px, py, r * 1.55, r * 0.38, -0.25, 0, Math.PI * 2);
-        ctx.stroke();
         ctx.globalAlpha = 1;
       }
       if (geo.flag > 0.02) {
@@ -1036,26 +1105,94 @@
       }
     }
 
-    // Classic rocket (v1 look): white body, pink fins, blue window.
+    function drawPlanetRing(ctx, geo, palette, front) {
+      var start = front ? 0 : Math.PI;
+      ctx.globalAlpha = geo.ring * (front ? 0.82 : 0.46);
+      ctx.strokeStyle = palette.ring;
+      ctx.lineWidth = 2.6 / geo.r;
+      ctx.beginPath(); ctx.ellipse(0, 0, 1.55, 0.38, -0.25, start, start + Math.PI); ctx.stroke();
+      ctx.globalAlpha *= 0.45;
+      ctx.lineWidth = 1 / geo.r;
+      ctx.beginPath(); ctx.ellipse(0, 0, 1.62, 0.42, -0.25, start, start + Math.PI); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawPlanetSurface(ctx, palette) {
+      ctx.fillStyle = palette.patch;
+      if (planetType === 'earth') {
+        ctx.globalAlpha *= 0.56;
+        ctx.beginPath();
+        ctx.moveTo(-0.91, -0.3);
+        ctx.bezierCurveTo(-0.64, -0.68, -0.42, -0.56, -0.18, -0.64);
+        ctx.bezierCurveTo(-0.02, -0.54, -0.33, -0.46, -0.24, -0.34);
+        ctx.bezierCurveTo(-0.11, -0.25, -0.29, -0.14, -0.17, -0.08);
+        ctx.bezierCurveTo(0.03, 0.05, -0.37, 0.26, -0.36, 0.54);
+        ctx.bezierCurveTo(-0.62, 0.4, -0.56, 0.13, -0.7, 0.06);
+        ctx.bezierCurveTo(-0.88, 0.01, -0.76, -0.21, -0.91, -0.3);
+        ctx.moveTo(0.22, -0.62);
+        ctx.bezierCurveTo(0.49, -0.75, 0.71, -0.38, 0.96, -0.33);
+        ctx.bezierCurveTo(0.89, -0.07, 0.59, -0.3, 0.56, -0.06);
+        ctx.bezierCurveTo(0.47, 0.27, 0.19, 0.21, 0.26, -0.04);
+        ctx.bezierCurveTo(0.05, -0.17, 0.04, -0.39, 0.22, -0.62);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(222,254,255,0.62)';
+      } else if (planetType === 'crystal') {
+        ctx.globalAlpha *= 0.74;
+        ctx.beginPath();
+        ctx.moveTo(-0.63, -0.44); ctx.lineTo(-0.16, -0.87); ctx.lineTo(0.14, -0.17);
+        ctx.lineTo(-0.36, 0.36); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(226,253,255,0.37)';
+        ctx.beginPath();
+        ctx.moveTo(0.14, -0.17); ctx.lineTo(0.41, -0.64); ctx.lineTo(0.94, 0.02);
+        ctx.lineTo(0.39, 0.53); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(226,253,255,0.59)';
+        ctx.lineWidth = 0.013;
+        ctx.beginPath();
+        ctx.moveTo(-0.16, -0.87); ctx.lineTo(0.14, -0.17); ctx.lineTo(0.39, 0.53); ctx.lineTo(0.02, 0.83);
+        ctx.moveTo(-0.72, 0.12); ctx.lineTo(-0.36, 0.36); ctx.lineTo(0.14, -0.17); ctx.lineTo(0.87, 0.01);
+        ctx.stroke();
+        return;
+      } else {
+        ctx.globalAlpha *= 0.47;
+      }
+      for (var band = 0; band < 3; band++) {
+        var y = -0.55 + band * 0.43;
+        ctx.beginPath();
+        ctx.moveTo(-1.05, y + 0.24);
+        ctx.bezierCurveTo(-0.37, y + 0.34, 0.23, y - 0.25, 1.05, y - 0.24);
+        ctx.bezierCurveTo(0.24, y - 0.1, -0.12, y + 0.43, -1.05, y + 0.28);
+        ctx.fill();
+      }
+    }
+
+    function drawExhaust(ctx, x, y, width, length, cool, reduced) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(width, length);
+      ctx.fillStyle = cool ? paint.coolFlame : paint.warmFlame;
+      ctx.beginPath();
+      ctx.moveTo(-1, 0); ctx.quadraticCurveTo(-1.04, 0.52, 0, 1);
+      ctx.quadraticCurveTo(1.04, 0.52, 1, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = cool ? '#e8ffff' : '#fff6d2';
+      ctx.globalAlpha *= 0.88;
+      ctx.beginPath();
+      ctx.moveTo(-0.52, 0); ctx.quadraticCurveTo(-0.53, 0.28, 0, 0.55);
+      ctx.quadraticCurveTo(0.53, 0.28, 0.52, 0); ctx.closePath(); ctx.fill();
+      if (!reduced) {
+        ctx.fillStyle = cool ? '#9df4ff' : '#ffc590';
+        for (var spark = 0; spark < 4; spark++) {
+          var phase = (elapsed * 2.4 + spark * 0.27 + x * 0.03 + 1) % 1;
+          var drift = Math.sin(spark * 2.4 + phase * 3) * phase;
+          ctx.globalAlpha = (1 - phase) * 0.65;
+          ctx.fillRect(drift, 0.52 + phase, 0.19, 0.08);
+        }
+      }
+      ctx.restore();
+    }
+
     function drawRocketClassic(ctx) {
-      // Engine flame.
-      var fl = 16 + ship.flame * 14;
-      ctx.fillStyle = '#ffb347';
-      ctx.beginPath();
-      ctx.moveTo(-8, 16);
-      ctx.lineTo(0, 16 + fl);
-      ctx.lineTo(8, 16);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffe27a';
-      ctx.beginPath();
-      ctx.moveTo(-4.5, 16);
-      ctx.lineTo(0, 16 + fl * 0.55);
-      ctx.lineTo(4.5, 16);
-      ctx.closePath();
-      ctx.fill();
       // Fins.
-      ctx.fillStyle = '#ff6b81';
+      ctx.fillStyle = paint.classicFin;
       ctx.beginPath();
       ctx.moveTo(-13, 6);
       ctx.lineTo(-22, 18);
@@ -1069,10 +1206,7 @@
       ctx.closePath();
       ctx.fill();
       // Body.
-      var bg = ctx.createLinearGradient(0, -24, 0, 18);
-      bg.addColorStop(0, '#ffffff');
-      bg.addColorStop(1, '#cfe8ff');
-      ctx.fillStyle = bg;
+      ctx.fillStyle = paint.classicHull;
       ctx.beginPath();
       ctx.moveTo(0, -26);
       ctx.bezierCurveTo(12, -14, 14, 2, 11, 16);
@@ -1080,20 +1214,25 @@
       ctx.bezierCurveTo(-14, 2, -12, -14, 0, -26);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#7fb6e8';
+      ctx.strokeStyle = '#c7e7ff';
       ctx.lineWidth = 1.5;
       ctx.stroke();
+      ctx.strokeStyle = 'rgba(68,111,155,0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-11, 10); ctx.quadraticCurveTo(0, 14, 11, 10); ctx.stroke();
+      ctx.fillStyle = '#235571';
+      ctx.fillRect(-4, 13, 8, 2);
       // Window.
-      ctx.fillStyle = '#9fd8ff';
+      ctx.fillStyle = paint.window;
       ctx.beginPath();
       ctx.arc(0, -6, 7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#5b8fd6';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#5477a6';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath();
-      ctx.arc(-2.5, -8.5, 2.2, 0, Math.PI * 2);
+      ctx.ellipse(-2.5, -8.5, 2.2, 1.3, -0.55, 0, Math.PI * 2);
       ctx.fill();
       // Nose stripe.
       ctx.fillStyle = '#ff6b81';
@@ -1105,32 +1244,22 @@
 
     // Cartoon ship: chunky round orange body, big window, antenna.
     function drawRocketCartoon(ctx) {
-      var fl = 12 + ship.flame * 10;
-      // Flame.
-      ctx.fillStyle = '#ff9a3d';
-      ctx.beginPath();
-      ctx.moveTo(-6, 14);
-      ctx.lineTo(0, 14 + fl);
-      ctx.lineTo(6, 14);
-      ctx.closePath();
-      ctx.fill();
       // Side pods.
-      ctx.fillStyle = '#ff8a5c';
+      ctx.fillStyle = paint.classicFin;
       ctx.beginPath(); ctx.arc(-16, 6, 6, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(16, 6, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffe4b7';
+      ctx.fillRect(-19, 4, 3, 2); ctx.fillRect(16, 4, 3, 2);
       // Round body.
-      var bg = ctx.createLinearGradient(0, -22, 0, 18);
-      bg.addColorStop(0, '#ffe27a');
-      bg.addColorStop(1, '#ff9a3d');
-      ctx.fillStyle = bg;
+      ctx.fillStyle = paint.cartoonHull;
       ctx.beginPath();
       ctx.ellipse(0, -2, 15, 19, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#d2691e';
+      ctx.strokeStyle = '#ffd79b';
       ctx.lineWidth = 1.5;
       ctx.stroke();
       // Big window with two cute eyes.
-      ctx.fillStyle = '#bfe9ff';
+      ctx.fillStyle = paint.window;
       ctx.beginPath(); ctx.arc(0, -6, 8.5, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#5b8fd6';
       ctx.lineWidth = 2;
@@ -1140,6 +1269,8 @@
       ctx.beginPath(); ctx.arc(3, -6, 1.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath(); ctx.arc(-3, -9, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff0ca';
+      ctx.beginPath(); ctx.ellipse(0, 10, 4, 1.8, 0, 0, Math.PI * 2); ctx.fill();
       // Antenna.
       ctx.strokeStyle = '#d2691e';
       ctx.lineWidth = 2;
@@ -1150,16 +1281,8 @@
 
     // Future starship: sleek dark delta with cyan glow accents.
     function drawRocketFuture(ctx) {
-      var fl = 14 + ship.flame * 12;
-      // Twin cyan jets.
-      ctx.fillStyle = '#59e3ff';
-      ctx.beginPath(); ctx.moveTo(-7, 12); ctx.lineTo(-4, 12 + fl); ctx.lineTo(-1, 12); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(1, 12); ctx.lineTo(4, 12 + fl); ctx.lineTo(7, 12); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#d8fbff';
-      ctx.beginPath(); ctx.moveTo(-5.5, 12); ctx.lineTo(-4, 12 + fl * 0.55); ctx.lineTo(-2.5, 12); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(2.5, 12); ctx.lineTo(4, 12 + fl * 0.55); ctx.lineTo(5.5, 12); ctx.closePath(); ctx.fill();
       // Swept wings.
-      ctx.fillStyle = '#1d2b4d';
+      ctx.fillStyle = paint.futureHull;
       ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(-24, 16); ctx.lineTo(-10, 16); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(8, -2); ctx.lineTo(24, 16); ctx.lineTo(10, 16); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#59e3ff';
@@ -1167,10 +1290,7 @@
       ctx.beginPath(); ctx.moveTo(-8, -2); ctx.lineTo(-24, 16); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(8, -2); ctx.lineTo(24, 16); ctx.stroke();
       // Delta body.
-      var bg = ctx.createLinearGradient(0, -28, 0, 16);
-      bg.addColorStop(0, '#4a5f9e');
-      bg.addColorStop(1, '#1d2b4d');
-      ctx.fillStyle = bg;
+      ctx.fillStyle = paint.futureHull;
       ctx.beginPath();
       ctx.moveTo(0, -28);
       ctx.lineTo(11, 4);
@@ -1183,7 +1303,7 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
       // Cyan core stripe.
-      ctx.fillStyle = '#59e3ff';
+      ctx.fillStyle = '#8ff6ff';
       ctx.beginPath();
       ctx.moveTo(0, -24);
       ctx.lineTo(3, -6);
@@ -1193,24 +1313,32 @@
       // Slit window.
       ctx.fillStyle = '#d8fbff';
       ctx.beginPath(); ctx.ellipse(0, 2, 4.5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#69c6e2';
+      ctx.fillRect(-7, 10, 3, 2); ctx.fillRect(4, 10, 3, 2);
     }
 
-    function drawShip(ctx) {
+    function drawShip(ctx, reduced) {
       var hitInvuln = elapsed < invulnUntil;
       var boltInvuln = elapsed < boltUntil;
       // Blink while shielded after a hit (not during lightning).
-      if (hitInvuln && Math.floor(elapsed * 12) % 2 === 0) return;
+      if (!reduced && hitInvuln && !boltInvuln && Math.floor(elapsed * 12) % 2 === 0) ctx.globalAlpha = 0.64;
       ctx.save();
       ctx.translate(ship.x, ship.y);
       ctx.rotate(ship.tilt);
+      var flame = reduced ? 0.8 : ship.flame;
       if (rocketType === 'cartoon') {
+        drawExhaust(ctx, 0, 14, 6, 12 + flame * 10, false, reduced);
         drawRocketCartoon(ctx);
       } else if (rocketType === 'future') {
+        drawExhaust(ctx, -4, 12, 3, 14 + flame * 12, true, reduced);
+        drawExhaust(ctx, 4, 12, 3, 14 + flame * 12, true, reduced);
         drawRocketFuture(ctx);
       } else {
+        drawExhaust(ctx, 0, 16, 8, 16 + flame * 14, false, reduced);
         drawRocketClassic(ctx);
       }
       ctx.restore();
+      ctx.globalAlpha = 1;
       // Shield ring while invulnerable after a hit.
       if (hitInvuln) {
         ctx.strokeStyle = 'rgba(120, 220, 255, 0.8)';
@@ -1221,12 +1349,13 @@
       }
       // Golden shield while lightning-invincible.
       if (boltInvuln) {
-        var pulse = 0.6 + 0.4 * Math.sin(elapsed * 10);
-        ctx.strokeStyle = 'rgba(255,210,60,' + (0.55 + 0.35 * pulse) + ')';
+        ctx.globalAlpha = reduced ? 0.76 : 0.76 + 0.14 * Math.sin(elapsed * 10);
+        ctx.strokeStyle = '#ffd23c';
         ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.arc(ship.x, ship.y, 34, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.strokeStyle = 'rgba(255,240,160,0.5)';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
@@ -1235,13 +1364,29 @@
       }
     }
 
-    function drawRockBody(ctx, m, fill) {
-      ctx.fillStyle = fill;
+    function drawRockBody(ctx, m) {
+      ctx.fillStyle = paint.meteor[m.kind] || paint.meteor.ice;
       ctx.beginPath();
-      ctx.moveTo(m.pts[0][0], m.pts[0][1]);
-      for (var i = 1; i < m.pts.length; i++) ctx.lineTo(m.pts[i][0], m.pts[i][1]);
+      ctx.moveTo(m.pts[0][0] / m.r, m.pts[0][1] / m.r);
+      for (var i = 1; i < m.pts.length; i++) ctx.lineTo(m.pts[i][0] / m.r, m.pts[i][1] / m.r);
       ctx.closePath();
       ctx.fill();
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(30,20,47,0.7)';
+      ctx.lineWidth = 2 / m.r;
+      ctx.stroke();
+      ctx.strokeStyle = m.kind === 'ice' ? 'rgba(224,252,255,0.84)' : 'rgba(255,225,187,0.7)';
+      ctx.lineWidth = 1.25 / m.r;
+      ctx.beginPath();
+      for (var edge = 0; edge < m.pts.length; edge++) {
+        var from = m.pts[edge];
+        var to = m.pts[(edge + 1) % m.pts.length];
+        if (from[0] + from[1] + to[0] + to[1] < 0) {
+          ctx.moveTo(from[0] / m.r, from[1] / m.r);
+          ctx.lineTo(to[0] / m.r, to[1] / m.r);
+        }
+      }
+      ctx.stroke();
     }
 
     function drawEyes(ctx, m, kind) {
@@ -1284,45 +1429,41 @@
       }
     }
 
-    function drawMeteor(ctx, m) {
+    function drawCrater(ctx, x, y, radius) {
+      ctx.fillStyle = 'rgba(74,44,55,0.37)';
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,223,174,0.38)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, radius, Math.PI * 0.01, Math.PI * 0.73); ctx.stroke();
+    }
+
+    function drawMeteor(ctx, m, reduced) {
       ctx.save();
       ctx.translate(m.x, m.y);
       if (m.fade < 1) ctx.globalAlpha = Math.max(0, m.fade);
-      if (m.kind === 'fire') {
-        // Warm glow halo.
-        var halo = ctx.createRadialGradient(0, 0, m.r * 0.4, 0, 0, m.r * 1.5);
-        halo.addColorStop(0, 'rgba(255,140,50,0.45)');
-        halo.addColorStop(1, 'rgba(255,140,50,0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(0, 0, m.r * 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
       ctx.rotate(m.rot);
+      ctx.save();
+      ctx.scale(m.r, m.r);
+      if (m.kind === 'fire') {
+        ctx.fillStyle = paint.fireHalo;
+        ctx.fillRect(-1.5, -1.5, 3, 3);
+      }
+      drawRockBody(ctx, m);
+      ctx.restore();
       if (m.kind === 'rock') {
-        var shades = ['#b08954', '#a07a4e', '#8f6b42'];
-        drawRockBody(ctx, m, shades[m.hue % 3]);
-        ctx.strokeStyle = 'rgba(60, 35, 15, 0.55)';
-        ctx.lineWidth = 2;
+        drawCrater(ctx, -m.r * 0.35, -m.r * 0.2, m.r * 0.22);
+        drawCrater(ctx, m.r * 0.3, m.r * 0.35, m.r * 0.16);
+        ctx.strokeStyle = 'rgba(90,61,77,0.54)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(m.r * 0.12, -m.r * 0.63);
+        ctx.lineTo(m.r * 0.35, -m.r * 0.45); ctx.lineTo(m.r * 0.29, -m.r * 0.3);
         ctx.stroke();
-        // Craters.
-        ctx.fillStyle = 'rgba(70, 45, 20, 0.4)';
-        ctx.beginPath(); ctx.arc(-m.r * 0.35, -m.r * 0.2, m.r * 0.22, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(m.r * 0.3, m.r * 0.35, m.r * 0.16, 0, Math.PI * 2); ctx.fill();
       } else if (m.kind === 'fire') {
-        var fg = ctx.createLinearGradient(-m.r, -m.r, m.r, m.r);
-        fg.addColorStop(0, '#ff7a2f');
-        fg.addColorStop(0.6, '#e8442e');
-        fg.addColorStop(1, '#8f1d12');
-        drawRockBody(ctx, m, fg);
-        ctx.strokeStyle = 'rgba(90, 15, 5, 0.6)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
         // Flame tongues licking off the rock.
-        ctx.fillStyle = '#ffd23d';
+        ctx.fillStyle = '#ffd895';
         for (var f = 0; f < 3; f++) {
           var fx = (f - 1) * m.r * 0.45;
-          var fh = m.r * (0.5 + 0.25 * Math.sin(elapsed * 9 + f * 2 + m.tw));
+          var fh = m.r * (reduced ? 0.5 : 0.5 + 0.25 * Math.sin(elapsed * 9 + f * 2 + m.tw));
           ctx.beginPath();
           ctx.moveTo(fx - m.r * 0.22, -m.r * 0.55);
           ctx.quadraticCurveTo(fx, -m.r * 0.55 - fh, fx + m.r * 0.22, -m.r * 0.55);
@@ -1330,43 +1471,31 @@
           ctx.fill();
         }
       } else { // ice
-        var ig = ctx.createLinearGradient(-m.r, -m.r, m.r, m.r);
-        ig.addColorStop(0, '#eaf7ff');
-        ig.addColorStop(0.55, '#a8d4f0');
-        ig.addColorStop(1, '#5f9fd0');
-        drawRockBody(ctx, m, ig);
-        ctx.strokeStyle = 'rgba(30, 80, 140, 0.6)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
         // Crystal facets.
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillStyle = 'rgba(229,252,255,0.32)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(0, -m.r * 0.5); ctx.lineTo(-m.r * 0.45, m.r * 0.35); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, -m.r * 0.5); ctx.lineTo(m.r * 0.5, m.r * 0.2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-m.r * 0.45, m.r * 0.35); ctx.lineTo(m.r * 0.5, m.r * 0.2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -m.r * 0.5); ctx.lineTo(-m.r * 0.45, m.r * 0.35);
+        ctx.lineTo(m.r * 0.5, m.r * 0.2); ctx.closePath(); ctx.fill(); ctx.stroke();
         // Twinkling glints.
-        var tw = 0.4 + 0.6 * Math.abs(Math.sin(elapsed * 3 + m.tw));
-        ctx.globalAlpha = tw * (m.fade < 1 ? m.fade : 1);
+        var alpha = ctx.globalAlpha;
+        ctx.globalAlpha *= reduced ? 0.68 : 0.45 + 0.55 * Math.abs(Math.sin(elapsed * 3 + m.tw));
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(-m.r * 0.3, -m.r * 0.35, 2.2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(m.r * 0.35, m.r * 0.1, 1.8, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = m.fade < 1 ? m.fade : 1;
+        drawGlint(ctx, -m.r * 0.3, -m.r * 0.35, 2.2);
+        ctx.globalAlpha = alpha;
       }
       drawEyes(ctx, m, m.kind);
       ctx.restore();
     }
 
-    function drawPowerup(ctx) {
+    function drawPowerup(ctx, reduced) {
       if (!powerup) return;
-      var bob = Math.sin(elapsed * 3 + powerup.phase) * 3;
-      var pulse = 1 + 0.12 * Math.sin(elapsed * 4 + powerup.phase);
+      var bob = reduced ? 0 : Math.sin(elapsed * 3 + powerup.phase) * 3;
+      var pulse = reduced ? 1 : 1 + 0.12 * Math.sin(elapsed * 4 + powerup.phase);
       ctx.save();
       ctx.translate(powerup.x, powerup.y + bob);
       // Glow halo.
-      var halo = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
-      halo.addColorStop(0, powerup.type === 'heart' ? 'rgba(255,150,180,0.55)' : 'rgba(255,214,60,0.55)');
-      halo.addColorStop(1, 'rgba(255,214,120,0)');
-      ctx.fillStyle = halo;
+      ctx.fillStyle = powerup.type === 'heart' ? paint.heartHalo : paint.boltHalo;
       ctx.beginPath();
       ctx.arc(0, 0, 34, 0, Math.PI * 2);
       ctx.fill();
@@ -1398,9 +1527,9 @@
     }
 
     // Assist-mode missile: golden glow, trail, little rocket body.
-    function drawMissile(ctx) {
+    function drawMissile(ctx, reduced) {
       if (!assistMode || !missile || state !== 'playing') return;
-      for (var i = 0; i < missile.trail.length; i++) {
+      for (var i = 0; !reduced && i < missile.trail.length; i++) {
         var tp = missile.trail[i];
         ctx.globalAlpha = (i + 1) / missile.trail.length * 0.5;
         ctx.fillStyle = '#ffd23d';
@@ -1412,17 +1541,11 @@
       ctx.save();
       ctx.translate(missile.x, missile.y);
       ctx.rotate(missile.heading + Math.PI / 2); // missile drawn pointing up
-      var halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 14);
-      halo.addColorStop(0, 'rgba(255,210,60,0.5)');
-      halo.addColorStop(1, 'rgba(255,210,60,0)');
-      ctx.fillStyle = halo;
+      ctx.fillStyle = paint.missileHalo;
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
-      var mg = ctx.createLinearGradient(0, -9, 0, 7);
-      mg.addColorStop(0, '#ffffff');
-      mg.addColorStop(1, '#ffb347');
-      ctx.fillStyle = mg;
+      ctx.fillStyle = paint.missileHull;
       ctx.beginPath();
       ctx.moveTo(0, -10);
       ctx.quadraticCurveTo(4.5, -2, 3.5, 6);
@@ -1436,7 +1559,8 @@
       ctx.fillStyle = '#ff9a3d';
       ctx.beginPath();
       ctx.moveTo(-2.5, 7);
-      ctx.lineTo(0, 7 + 7 + Math.random() * 4);
+      var flame = Math.random() * 4;
+      ctx.lineTo(0, 7 + 7 + (reduced ? 2 : flame));
       ctx.lineTo(2.5, 7);
       ctx.closePath();
       ctx.fill();
@@ -1446,11 +1570,10 @@
     // Hint next to the planet: the goal is surviving the clock, not
     // steering the ship onto the planet — the planet is scenery, the
     // ship can never touch it. Small, fades out as we land. Trial too.
-    function drawPlanetHint(ctx) {
+    function drawPlanetHint(ctx, geo) {
       if (state !== 'playing' && state !== 'landing') return;
       var fade = state === 'landing' ? Math.max(0, 1 - landingT / LAND_ZOOM) : 1;
       if (fade <= 0.01) return;
-      var geo = planetGeom();
       ctx.save();
       ctx.globalAlpha = fade;
       ctx.font = '12px sans-serif';
@@ -1500,14 +1623,14 @@
       ctx.restore();
     }
 
-    function drawWelcome(ctx) {
+    function drawWelcome(ctx, reduced) {
       if (state !== 'landing') return;
       var wt = landingT - (LAND_ZOOM + LAND_SETTLE);
       if (wt <= 0) return;
       var groundY = H - LAND_GROUND_OFFSET;
-      var bobL = Math.sin(elapsed * 3) * 2;
-      var bobR = Math.sin(elapsed * 3 + 1.2) * 2;
-      var pop = clamp(wt / 0.4, 0, 1);
+      var bobL = reduced ? 0 : Math.sin(elapsed * 3) * 2;
+      var bobR = reduced ? 0 : Math.sin(elapsed * 3 + 1.2) * 2;
+      var pop = reduced ? 1 : clamp(wt / 0.4, 0, 1);
       drawPerson(ctx, 66, groundY, '#ffd678', false, pop, bobL);
       drawPerson(ctx, W - 66, groundY, '#ff9fb0', true, pop, bobR);
       // The star floats out of the right greeter's raised hand.
@@ -1520,7 +1643,7 @@
         var sr = 7 + 13 * st;
         ctx.save();
         ctx.translate(sx, sy);
-        ctx.rotate(elapsed * 1.2);
+        if (!reduced) ctx.rotate(elapsed * 1.2);
         ctx.globalAlpha = 1 - et;
         ctx.fillStyle = '#ffd23d';
         starPath(ctx, sr);
@@ -1534,7 +1657,7 @@
       if (et > 0) {
         ctx.save();
         ctx.translate(W / 2, 300);
-        ctx.scale(0.6 + 0.4 * et, 0.6 + 0.4 * et);
+        if (!reduced) ctx.scale(0.6 + 0.4 * et, 0.6 + 0.4 * et);
         ctx.globalAlpha = et;
         ctx.fillStyle = '#fff8e7';
         ctx.beginPath();
@@ -1588,34 +1711,69 @@
       ctx.restore();
     }
 
-    function render(ctx) {
-      ctx.save();
-      if (shake > 0) {
-        ctx.translate(rand(-4, 4), rand(-4, 4));
-      }
-      drawBackground(ctx);
-      drawPlanet(ctx);
-      drawPlanetHint(ctx);
-      drawPowerup(ctx);
-      for (var i = 0; i < meteors.length; i++) drawMeteor(ctx, meteors[i]);
+    function drawParticles(ctx, reduced) {
+      ctx.lineCap = 'round';
       for (var j = 0; j < particles.length; j++) {
         var p = particles[j];
-        ctx.globalAlpha = Math.max(0, p.life / p.max);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
-        ctx.fill();
+        var alpha = clamp(p.life / p.max, 0, 1);
+        if (!reduced && alpha > 0.22) {
+          ctx.globalAlpha = alpha * 0.55;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1 + alpha * 1.3;
+          ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); ctx.lineTo(p.x, p.y); ctx.stroke();
+        }
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = !reduced && j % 4 === 0 && alpha > 0.35 ? '#fff0d7' : p.color;
+        var size = 0.65 + 1.75 * alpha;
+        ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
       }
       ctx.globalAlpha = 1;
-      drawWelcome(ctx);
-      if (state === 'playing' || state === 'landing' || state === 'won') drawShip(ctx);
-      drawMissile(ctx);
-      drawJoystick(ctx);
-      // Powerup clear flash.
-      if (flash > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,' + (flash * 0.5) + ')';
+    }
+
+    function drawFeedback(ctx, reduced) {
+      if (reduced) return;
+      if (shake > 0) {
+        ctx.globalAlpha = clamp(shake / 0.35, 0, 1);
+        ctx.fillStyle = paint.hit;
         ctx.fillRect(0, 0, W, H);
       }
+      var boltFlash = boltUntil > elapsed ? clamp(1 - (elapsed + BOLT_SECONDS - boltUntil) / 0.38, 0, 1) : 0;
+      var collected = Math.max(flash, boltFlash);
+      if (collected > 0) {
+        ctx.globalAlpha = collected;
+        ctx.fillStyle = paint.pickup;
+        ctx.fillRect(0, 0, W, H);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function render(ctx) {
+      if (paintContext !== ctx) {
+        paint = makePaint(ctx);
+        paintContext = ctx;
+      }
+      var reduced = reduceMotion && reduceMotion();
+      var geo = planetGeom();
+      ctx.save();
+      drawBackground(ctx, reduced);
+      ctx.save();
+      if (shake > 0) {
+        var offsetX = rand(-4, 4);
+        var offsetY = rand(-4, 4);
+        var strength = clamp(shake / 0.35, 0, 1) * 0.72;
+        if (!reduced) ctx.translate(offsetX * strength, offsetY * strength);
+      }
+      drawPlanet(ctx, geo, reduced);
+      drawPlanetHint(ctx, geo);
+      drawPowerup(ctx, reduced);
+      for (var i = 0; i < meteors.length; i++) drawMeteor(ctx, meteors[i], reduced);
+      drawParticles(ctx, reduced);
+      drawWelcome(ctx, reduced);
+      if (state === 'playing' || state === 'landing' || state === 'won') drawShip(ctx, reduced);
+      drawMissile(ctx, reduced);
+      ctx.restore();
+      drawJoystick(ctx);
+      drawFeedback(ctx, reduced);
       // Floating "Clear!" banner.
       if (banner) {
         var ba = clamp(banner.life / 0.5, 0, 1);
@@ -1625,9 +1783,10 @@
         ctx.textBaseline = 'middle';
         ctx.lineWidth = 5;
         ctx.strokeStyle = 'rgba(60,30,0,0.8)';
-        ctx.strokeText(banner.text, W / 2, H * 0.38 - (1.4 - banner.life) * 12);
+        var bannerY = H * 0.38 - (reduced ? 0 : (1.4 - banner.life) * 12);
+        ctx.strokeText(banner.text, W / 2, bannerY);
         ctx.fillStyle = '#ffe27a';
-        ctx.fillText(banner.text, W / 2, H * 0.38 - (1.4 - banner.life) * 12);
+        ctx.fillText(banner.text, W / 2, bannerY);
         ctx.globalAlpha = 1;
       }
       if (state === 'over') {
