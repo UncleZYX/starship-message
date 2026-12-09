@@ -439,7 +439,10 @@
             };
             var cachedScore = cachedCodeBest && Number(cachedCodeBest.score);
             $('overBestScore').textContent = cachedScore > 0 ? t('localBestScore') + String(cachedScore) : t('localBestScore') + '—';
-            A.Net.postScore(scorePayload).catch(function () {});
+            A.Net.postScore(scorePayload).then(function (result) {
+              var fresh = result.best && Number(result.best.score);
+              if (fresh > 0) $('overBestScore').textContent = t('localBestScore') + String(fresh);
+            }).catch(function () {});
           }
           showScreen('screen-over');
         }
