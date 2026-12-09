@@ -286,38 +286,32 @@
     }
   };
 
-  /* ---------------- Network: CloudBase Event Functions ---------------- */
-  var CLOUDBASE_ENV_ID = 'doubao-base01-d5gnw3pljae742898';
-  var CLOUDBASE_PUBLISHABLE_KEY = "eyJhbGciOiJSUzI1NiIsImtpZCI6ImQ1NDJhYTZiLWVjZWMtNDIzNC04MmIyLTZiNThiODkwMTc4NyJ9.eyJpc3MiOiJodHRwczovL2RvdWJhby1iYXNlMDEtZDVnbnczcGxqYWU3NDI4OTguYXAtc2hhbmdoYWkudGNiLWFwaS50ZW5jZW50Y2xvdWRhcGkuY29tIiwic3ViIjoiYW5vbiIsImF1ZCI6ImRvdWJhby1iYXNlMDEtZDVnbnczcGxqYWU3NDI4OTgiLCJleHAiOjQxMDAxNzI0MTQsImlhdCI6MTc5NjQ4OTIxNCwibm9uY2UiOiJ5SlNid0Q1dVFJeVg4aV96VkVRR0dRIiwiYXRfaGFzaCI6InlKU2J3RDV1UUl5WDhpX3pWRVFHR1EiLCJuYW1lIjoiQW5vbnltb3VzIiwic2NvcGUiOiJhbm9ueW1vdXMiLCJwcm9qZWN0X2lkIjoiZG91YmFvLWJhc2UwMS1kNWdudzNwbGphZTc0Mjg5OCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.Audv6VayG0HChPKe9opJd-IhzYVGB5EkUgKLLzGcPsR-POFtRIhkt8OYM9yZx_6u7_uHfB5gXOiyQFXoHiTt_5xbldwmIkHdh3F5mw4Ml2lW_rZYcaGWXPtt0DFzCM41GO5DMPD6Zc6BMPAou0chTBazZS_VfXLUSTSIBAxAvJjc8A5cvglDG97lpSD19cgBHcO4l2uxh63fufrwbqNBH9yO58Wb81JdejA97IILyJvpZUMfubR5gnYYbdseY5khqIV7tt144pN9XIP5DopQ60VPYZKXh6XXt7J-IB9d0sR67D4TTs_ZMSILF0IjmGuOWU66FmpEEXAesUIDFWB25w";
-  var cloudbaseApp = null;
-  var anonymousSessionPromise = null;
+  /* ---------------- Network: Supabase ----------------
+   * Backend migrated back to Supabase (2026-12-09). The browser
+   * talks to Supabase only through four SECURITY DEFINER RPCs
+   * (create_game / get_game / post_score / get_best_score); RLS
+   * blocks anonymous clients from reading or writing the tables
+   * directly, and no service role key is used here.
+   * Trial mode (0000) never touches any backend.
+   * The anon key below is Supabase's publishable client key: it is
+   * meant to be embedded in frontend code. The key alone cannot read
+   * the tables — RLS + RPC-only access is what protects the data.
+   */
+  var SUPABASE_URL = 'https://zjtdvaqgpskpexygvbkn.supabase.co';
+  var SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpqdGR2YXFncHNrcGV4eWd2YmtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODEwMzMsImV4cCI6MjExMTk1NzAzM30.w7ZWAFhv-o73pSTqzhuTpuNgwUsIZ5p4lFYvKoMEdm0';
 
-  function getCloudBaseApp() {
-    if (!global.cloudbase) throw new Error('network_error');
-    if (!cloudbaseApp) cloudbaseApp = global.cloudbase.init({ env: CLOUDBASE_ENV_ID, accessKey: CLOUDBASE_PUBLISHABLE_KEY });
-    return cloudbaseApp;
+  var supabaseClient = null;
+
+  function getSupabase() {
+    if (!global.supabase || !global.supabase.createClient) throw new Error('network_error');
+    if (!supabaseClient) supabaseClient = global.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    return supabaseClient;
   }
 
-  function ensureAnonymousSession() {
-    var app = getCloudBaseApp();
-    if (!anonymousSessionPromise) {
-      var auth = typeof app.auth === 'function' ? app.auth() : app.auth;
-      anonymousSessionPromise = auth.signInAnonymously().catch(function (error) {
-        anonymousSessionPromise = null;
-        throw error;
-      });
-    }
-    return anonymousSessionPromise;
-  }
-
-  function callCloudFunction(name, data) {
-    return ensureAnonymousSession().then(function () {
-      return getCloudBaseApp().callFunction({ name: name, data: data || {} });
-    }).then(function (res) {
-      var result = res && res.result;
-      if (typeof result === 'string') {
-        try { result = JSON.parse(result); } catch (e) { throw new Error('network_error'); }
-      }
+  function callRpc(fn, params) {
+    return getSupabase().rpc(fn, params).then(function (res) {
+      if (res.error) throw new Error('network_error');
+      var result = res.data;
       if (!result || result.ok === false) throw new Error((result && result.error) || 'network_error');
       return result;
     }).catch(function (error) {
@@ -330,17 +324,35 @@
 
   var Net = {
     createGame: function (payload) {
-      return callCloudFunction('createGame', payload).then(function (result) {
+      return callRpc('create_game', {
+        p_message: payload.message,
+        p_recipient: payload.recipient || '',
+        p_author: payload.author || '',
+        p_difficulty: payload.difficulty || 'medium',
+        p_rocket_type: payload.rocketType || 'classic',
+        p_background_type: payload.backgroundType || 'nebula',
+        p_planet_type: payload.planetType || 'earth',
+        p_music_style: payload.musicStyle || 'lively',
+        p_assist_mode: payload.assistMode === true
+      }).then(function (result) {
         return { code: result.code };
       });
     },
     getGame: function (code) {
-      return callCloudFunction('getGame', { code: code }).then(function (result) {
+      return callRpc('get_game', { p_code: code }).then(function (result) {
         return result.game;
       });
     },
     postScore: function (payload) {
-      return callCloudFunction('postScore', payload).then(function (result) {
+      return callRpc('post_score', {
+        p_code: payload.code,
+        p_difficulty: payload.difficulty || 'medium',
+        p_score: Math.floor(payload.score || 0),
+        p_duration: Number(payload.duration || 0),
+        p_distance: Number(payload.distance || 0),
+        p_hits: Math.floor(payload.hits || 0),
+        p_cleared: payload.cleared === true
+      }).then(function (result) {
         return {
           id: result.id,
           score: result.score,
@@ -351,7 +363,7 @@
       });
     },
     getBestScore: function (code) {
-      return callCloudFunction('getBestScore', { code: code || '' }).then(function (result) {
+      return callRpc('get_best_score', { p_code: code || '' }).then(function (result) {
         return result.record || null;
       });
     }
